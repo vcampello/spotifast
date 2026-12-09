@@ -24,6 +24,7 @@ Spotifast follows each platform's conventions. On Linux:
 | Legacy proxy password | `~/.local/state/spotifast/proxy_password` | Removed after protected migration |
 | Last session | `~/.local/state/spotifast/session.json` | Yes |
 | Play history | `~/.local/state/spotifast/history.json` | Yes |
+| Listening history | `~/.local/state/spotifast/listening-history.json` | Yes |
 | Audio cache | `~/.cache/spotifast/audio/` | Always |
 | Artwork cache | `~/.cache/spotifast/art/` | Always |
 | Lyrics cache | `~/.cache/spotifast/lyrics/` | Always |
@@ -60,6 +61,24 @@ compression and files still open during playback can affect the disk space
 actually freed. Clear history saves an empty history file rather than deleting
 the file. Sign-in credentials are managed by the system and have no file-size
 estimate here.
+
+### Listening history
+
+The Library's **History** chip opens every track change, newest first, up to
+500 entries. An entry keeps the time, the song or episode, its artists and
+album, the context it played from, the device, the position, shuffle and repeat,
+and the first ten upcoming items when the queue was already loaded. It makes no
+extra Spotify requests.
+
+Choosing an entry plays its context at the saved track and position. When the
+entry had no context, it plays the saved track followed by the stored upcoming
+items. Shuffle and repeat are restored as well. Playback goes to the current
+target, which need not be the device named in the entry.
+
+This is separate from `history.json`, which counts a play after 30 seconds and
+feeds the queue panel's Recent tab. **Clear history** on the History page
+removes every listening-history entry; deleting `listening-history.json` does
+the same. Neither file is uploaded.
 
 **Clear audio** removes cached audio in the background, including when signed
 out or audio caching is disabled. It keeps the cache folder, sign-in, volume,

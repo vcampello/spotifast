@@ -126,6 +126,7 @@ pub enum Page {
     /// seed's URI.
     Radio(String),
     Queue,
+    History,
     Settings,
 }
 
@@ -147,6 +148,7 @@ impl Page {
             Page::Show(id) => format!("show:{id}"),
             Page::Radio(seed) => format!("radio:{seed}"),
             Page::Queue => "queue".into(),
+            Page::History => "history".into(),
             Page::Settings => "settings".into(),
         }
     }
@@ -163,6 +165,7 @@ impl Page {
             "podcasts" => Page::Podcasts,
             "episodes" => Page::Episodes,
             "queue" => Page::Queue,
+            "history" => Page::History,
             "settings" => Page::Settings,
             other => {
                 let (kind, id) = other.split_once(':')?;
@@ -1132,6 +1135,8 @@ pub enum Dialog {
     PremiumNeeded,
     /// Introduce personal Spotify apps to eligible listeners once.
     PersonalAppIntro,
+    /// Throw away the listening history on the History page.
+    ConfirmClearListeningHistory,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1169,6 +1174,11 @@ pub enum Action {
         uri: String,
         offset_uri: Option<String>,
         offset_index: Option<u32>,
+    },
+    /// Restores the listening history entry at `index`: its context, track,
+    /// position, queue, shuffle and repeat.
+    RestoreHistory {
+        index: usize,
     },
     /// Search one kind of thing and play the best match, as
     /// `spotifast play-search` asks. Queued like the other play actions so
@@ -1445,6 +1455,8 @@ pub enum Action {
     ClearAudioCache,
     /// Clear local play history.
     ClearPlayHistory,
+    /// Throw away every entry on the History page.
+    ClearListeningHistory,
     /// Open or close the Winamp window.
     ToggleWinampWindow,
     /// The pointer or a key on a view of a Windows Media Player skin.

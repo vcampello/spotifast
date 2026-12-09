@@ -153,6 +153,37 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                 }
+                Dialog::ConfirmClearListeningHistory => {
+                    theme::text(
+                        ui,
+                        gettext(locale, "Clear history?"),
+                        theme::bold(20.0),
+                        palette.text,
+                    );
+                    ui.add_space(8.0);
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(gettext(
+                                locale,
+                                "Every track change is removed from History. The Recent tab and your play history stay.",
+                            ))
+                            .font(theme::regular(14.0))
+                            .color(palette.secondary),
+                        )
+                        .wrap(),
+                    );
+                    ui.add_space(20.0);
+                    buttons(ui, |ui| {
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Clear"), true).clicked()
+                        {
+                            app.actions.push(Action::ClearListeningHistory);
+                        }
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Cancel"), false).clicked()
+                        {
+                            app.actions.push(Action::CloseDialog);
+                        }
+                    });
+                }
                 Dialog::Shortcuts => {
                     theme::text(ui, gettext(locale, "Keyboard shortcuts"), theme::bold(20.0), palette.text);
                     ui.add_space(12.0);

@@ -697,6 +697,26 @@ The same play reported both locally and by Spotify appears once.
 The local list is stored in `history.json` and is never uploaded. Settings →
 Storage shows its location and has a **Clear history** button.
 
+## History
+
+The **History** chip beside the Library filters opens every track change,
+newest first. It keeps up to 500 entries with the song or episode, its artists
+and album, the context it played from, the device, the time, the position,
+shuffle and repeat, and the next ten queued items when the queue was already
+loaded.
+
+Choosing an entry restores that session: its context starts at the saved song
+and position, with shuffle and repeat as they were. An entry without a context
+plays the saved song and the stored upcoming items. Playback goes to the device
+chosen now, which need not be the one named in the entry.
+
+History is not the Recent tab. Recent counts a play after about 30 seconds and
+mixes in Spotify's own reports, while History records each track change and is
+never uploaded. **Clear history** on the History page removes every entry; the
+History file is `listening-history.json` in the state folder and is safe to
+delete. Settings → Storage's **Clear history** still clears only the Recent
+tab's play history.
+
 On Windows, the main window's minimize, maximize, and close buttons share the
 top bar with Spotifast's controls. Drag an empty part of that bar to move or
 snap the window, and drag a window edge or corner to resize it.

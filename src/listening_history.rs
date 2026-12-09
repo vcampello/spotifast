@@ -1,0 +1,353 @@
+//! What was played, with enough of the session to play it again.
+//!
+//! This is separate from [`crate::history`]: that one counts a play after a
+//! stretch of listening and merges Spotify's reports for the Recent tab. This
+//! one records every track change, with the context, the upcoming queue, and
+//! the position, so the History page can restore a session.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use serde::{Deserialize, Serialize};
+
+/// How many entries the history keeps. Older ones fall off the end.
+pub const KEPT: usize = 500;
+
+/// How many upcoming items an entry keeps, when the queue is loaded.
+const QUEUED: usize = 10;
+
+fn local_uri(uri: &str) -> bool {
+    uri.starts_with("spotify:local:")
+}
+
+/// A Spotify id, or `None` for a local file whose URI has no real id in it.
+fn spotify_id(uri: &str, id: Option<&str>) -> Option<String> {
+    if local_uri(uri) {
+        None
+    } else {
+        id.map(str::to_string)
+    }
+}
+
+/// One upcoming item as the queue had it when the track changed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct QueuedItem {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub uri: String,
+}
+
+/// One track change.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Entry {
+    /// RFC 3339, UTC.
+    #[serde(default)]
+    pub timestamp: String,
+    #[serde(default)]
+    pub uri: String,
+    #[serde(default)]
+    pub track_id: Option<String>,
+    #[serde(default)]
+    pub track_name: String,
+    #[serde(default)]
+    pub artists: Vec<String>,
+    #[serde(default)]
+    pub album: Option<String>,
+    #[serde(default)]
+    pub context_uri: Option<String>,
+    #[serde(default)]
+    pub context_name: Option<String>,
+    #[serde(default)]
+    pub device_name: Option<String>,
+    #[serde(default)]
+    pub is_this_device: bool,
+    #[serde(default)]
+    pub duration_ms: u32,
+    #[serde(default)]
+    pub position_ms: u32,
+    #[serde(default)]
+    pub is_playing: bool,
+    #[serde(default)]
+    pub shuffle: bool,
+    #[serde(default)]
+    pub repeat: String,
+    #[serde(default)]
+    pub art_url: Option<String>,
+    /// The first few upcoming items, when the app had the queue in memory.
+    #[serde(default)]
+    pub queue: Option<Vec<QueuedItem>>,
+}
+
+impl Entry {
+    /// Builds the entry for a confirmed track change.
+    pub fn new(
+        now: &crate::app::NowPlaying,
+        context_uri: Option<String>,
+        context_name: Option<String>,
+        queue: Option<&crate::api::models::Queue>,
+        is_this_device: bool,
+        device_name: Option<String>,
+    ) -> Self {
+        let queue = queue.map(|queue| {
+            queue
+                .queue
+                .iter()
+                .take(QUEUED)
+                .map(|item| QueuedItem {
+                    id: spotify_id(item.uri(), item.id()),
+                    name: item.name().to_string(),
+                    uri: item.uri().to_string(),
+                })
+                .collect()
+        });
+        Self {
+            timestamp: jiff::Timestamp::now().to_string(),
+            uri: now.uri.clone(),
+            track_id: spotify_id(&now.uri, now.id.as_deref()),
+            track_name: now.title.clone(),
+            artists: now
+                .artists
+                .iter()
+                .map(|artist| artist.name.clone())
+                .filter(|name| !name.is_empty())
+                .collect(),
+            album: (!now.is_episode && !now.album_name.is_empty()).then(|| now.album_name.clone()),
+            context_uri: context_uri.filter(|uri| !uri.is_empty()),
+            context_name: context_name.filter(|name| !name.is_empty()),
+            device_name: device_name.filter(|name| !name.is_empty()),
+            is_this_device,
+            duration_ms: now.duration_ms,
+            position_ms: now.position_ms,
+            is_playing: now.playing,
+            shuffle: now.shuffle,
+            repeat: now.repeat.api_name().to_string(),
+            art_url: now.art_small.clone().or_else(|| now.art_url.clone()),
+            queue,
+        }
+    }
+}
+
+/// The listening history, newest first.
+#[derive(Default)]
+pub struct ListeningHistory {
+    entries: Vec<Entry>,
+    /// Set when the in-memory list differs from the file.
+    dirty: bool,
+    /// Set by the file writer when a handed-over write failed.
+    failed: Arc<AtomicBool>,
+}
+
+impl ListeningHistory {
+    /// Reads the history. A corrupt file is moved aside and an empty history
+    /// starts, so one bad write cannot make the page unusable.
+    pub fn load(path: &Path) -> Self {
+        let entries = match std::fs::read_to_string(path) {
+            Ok(text) if !text.trim().is_empty() => match serde_json::from_str(&text) {
+                Ok(entries) => entries,
+                Err(error) => {
+                    let backup = backup_path(path);
+                    match std::fs::rename(path, &backup) {
+                        Ok(()) => log::warn!(
+                            "could not read the listening history: {error}; moved it to {}",
+                            backup.display()
+                        ),
+                        Err(rename) => log::warn!(
+                            "could not read the listening history: {error}; could not move it to {}: {rename}",
+                            backup.display()
+                        ),
+                    }
+                    Vec::new()
+                }
+            },
+            Ok(_) => Vec::new(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => {
+                log::warn!("could not read the listening history: {error}");
+                Vec::new()
+            }
+        };
+        Self {
+            entries,
+            ..Self::default()
+        }
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Records a track change unless it names the same track as the newest
+    /// entry. Returns whether it was added.
+    pub fn record(&mut self, entry: Entry) -> bool {
+        if !entry.uri.is_empty()
+            && self
+                .entries
+                .first()
+                .is_some_and(|newest| newest.uri == entry.uri)
+        {
+            return false;
+        }
+        self.entries.insert(0, entry);
+        self.entries.truncate(KEPT);
+        self.dirty = true;
+        true
+    }
+
+    /// Keeps the newest entry's position up to date while it plays, so
+    /// restoring it resumes where the listener left off.
+    pub fn update_position(&mut self, uri: &str, position_ms: u32) {
+        if let Some(entry) = self.entries.first_mut().filter(|entry| entry.uri == uri)
+            && entry.position_ms != position_ms
+        {
+            entry.position_ms = position_ms;
+            self.dirty = true;
+        }
+    }
+
+    pub fn clear(&mut self) {
+        if self.entries.is_empty() {
+            return;
+        }
+        self.entries.clear();
+        self.dirty = true;
+    }
+
+    /// Hands the history to `files` if it changed since the last save.
+    pub fn save(&mut self, files: &fastframe_file::Writer, path: &Path) {
+        let failed = self.failed.swap(false, Ordering::SeqCst);
+        if !std::mem::take(&mut self.dirty) && !failed {
+            return;
+        }
+        match serde_json::to_string(&self.entries) {
+            Ok(text) => {
+                let failed = self.failed.clone();
+                files.write_or(path, text, fastframe_file::Access::Private, move || {
+                    failed.store(true, Ordering::SeqCst)
+                });
+            }
+            Err(error) => {
+                self.dirty = true;
+                log::warn!("could not write the listening history: {error}");
+            }
+        }
+    }
+}
+
+fn backup_path(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".bak");
+    PathBuf::from(name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_path(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "spotifast-listening-history-{name}-{:016x}",
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.join("listening-history.json")
+    }
+
+    fn entry(uri: &str) -> Entry {
+        Entry {
+            uri: uri.into(),
+            track_name: format!("Song {uri}"),
+            ..Entry::default()
+        }
+    }
+
+    #[test]
+    fn records_newest_first_and_skips_the_same_track_twice() {
+        let mut history = ListeningHistory::default();
+        assert!(history.record(entry("spotify:track:a")));
+        assert!(!history.record(entry("spotify:track:a")));
+        assert!(history.record(entry("spotify:track:b")));
+        let uris: Vec<_> = history
+            .entries()
+            .iter()
+            .map(|entry| entry.uri.as_str())
+            .collect();
+        assert_eq!(uris, ["spotify:track:b", "spotify:track:a"]);
+    }
+
+    #[test]
+    fn keeps_only_the_newest_entries() {
+        let mut history = ListeningHistory::default();
+        for index in 0..KEPT + 5 {
+            history.record(entry(&format!("spotify:track:{index}")));
+        }
+        assert_eq!(history.entries().len(), KEPT);
+        assert_eq!(
+            history.entries()[0].uri,
+            format!("spotify:track:{}", KEPT + 4)
+        );
+    }
+
+    #[test]
+    fn a_corrupt_history_is_moved_aside() {
+        let path = temp_path("corrupt");
+        std::fs::write(&path, "not json").unwrap();
+        let history = ListeningHistory::load(&path);
+        assert!(history.is_empty());
+        assert_eq!(
+            std::fs::read_to_string(backup_path(&path)).unwrap(),
+            "not json"
+        );
+        assert!(!path.exists());
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn missing_values_are_null_not_absent() {
+        let value = serde_json::to_value(entry("spotify:track:a")).unwrap();
+        assert!(value["track_id"].is_null());
+        assert!(value["album"].is_null());
+        assert!(value["context_uri"].is_null());
+        assert!(value["queue"].is_null());
+    }
+
+    #[test]
+    fn saves_and_loads_through_the_file_writer() {
+        use fastframe_file::Writer;
+        use std::time::Duration;
+
+        let path = temp_path("save");
+        let files = Writer::new();
+        let mut history = ListeningHistory::default();
+        history.record(entry("spotify:track:a"));
+        history.record(entry("spotify:track:b"));
+        history.save(&files, &path);
+        assert!(files.flush(Duration::from_secs(10)));
+        let read = ListeningHistory::load(&path);
+        let uris: Vec<_> = read
+            .entries()
+            .iter()
+            .map(|entry| entry.uri.as_str())
+            .collect();
+        assert_eq!(uris, ["spotify:track:b", "spotify:track:a"]);
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn the_newest_position_is_kept_for_restoring() {
+        let mut history = ListeningHistory::default();
+        history.record(entry("spotify:track:a"));
+        history.record(entry("spotify:track:b"));
+        history.update_position("spotify:track:a", 42_000);
+        assert_eq!(history.entries()[1].position_ms, 0);
+        history.update_position("spotify:track:b", 12_000);
+        assert_eq!(history.entries()[0].position_ms, 12_000);
+    }
+}

@@ -657,6 +657,9 @@ pub struct App {
     pub home: HomeData,
     /// Local play history. See [`crate::history`].
     pub plays: crate::history::History,
+    /// Every track change, with the session to restore. See
+    /// [`crate::listening_history`].
+    pub listening_history: crate::listening_history::ListeningHistory,
     /// Writes settings, session and history off the UI thread.
     files: fastframe_file::Writer,
     /// Current track timing used to decide when a play counts.
@@ -1238,6 +1241,8 @@ impl App {
         // settings beside it until migration binds that password in the store.
         settings.proxy_password_legacy |= dirs.proxy_secret_file().try_exists().unwrap_or(true);
         let plays = crate::history::History::load(&dirs.history_file());
+        let listening_history =
+            crate::listening_history::ListeningHistory::load(&dirs.listening_history_file());
         let tap = crate::vis::AudioTap::new();
         let eq = crate::eq::shared();
         if let Ok(mut shared) = eq.lock() {
@@ -1460,6 +1465,7 @@ impl App {
             liked_recheck_at: None,
             home: HomeData::default(),
             plays,
+            listening_history,
             files: fastframe_file::Writer::new(),
             listening: None,
             recents: crate::model::CursorList::default(),
@@ -3981,6 +3987,7 @@ impl App {
                     self.refresh_queue(true);
                 }
             }
+            Page::History => {}
             Page::Settings => {}
         }
     }
@@ -4660,6 +4667,7 @@ impl App {
             }
         }
         self.last_now_playing_uri = Some(now.uri.clone());
+        self.record_listening_history(&now);
         if now.local {
             self.last_now_playing_sequence = self.local.track_sequence;
         }
@@ -4693,6 +4701,40 @@ impl App {
             // Fullscreen shows lyrics without the panel flag when the
             // queue column is open; a track change must refresh them.
             self.request_lyrics();
+        }
+    }
+
+    /// Adds a confirmed track change to the listening history and hands the
+    /// file to the writer. This runs only when the track changed, so a seek,
+    /// a volume change or an ordinary poll adds nothing.
+    fn record_listening_history(&mut self, now: &NowPlaying) {
+        let device_id = self
+            .remote
+            .as_ref()
+            .and_then(|remote| remote.state.device.as_ref())
+            .and_then(|device| device.id.as_deref());
+        let is_this_device = now.local
+            || device_id.is_some_and(|id| {
+                Some(id) == self.local_device_id.as_deref()
+                    || Some(id) == self.soloist_device_id.as_deref()
+            });
+        let device_name = now
+            .device_name
+            .clone()
+            .or_else(|| now.local.then(|| self.settings.device_name.clone()));
+        let context_uri = self.playing_context_uri();
+        let context_name = self.playing_from().map(|from| from.name);
+        let entry = crate::listening_history::Entry::new(
+            now,
+            context_uri,
+            context_name,
+            self.queue.get(),
+            is_this_device,
+            device_name,
+        );
+        if self.listening_history.record(entry) {
+            self.listening_history
+                .save(&self.files, &self.dirs.listening_history_file());
         }
     }
 
@@ -6991,6 +7033,7 @@ impl App {
                     self.refresh_queue(true);
                 }
             }
+            Page::History => {}
             Page::Settings => self.refresh_autostart(),
         }
     }
@@ -11770,6 +11813,37 @@ impl App {
         self.resume_load = expected;
     }
 
+    /// Plays a listening history entry again: its context at the saved track
+    /// and position, or the saved track and upcoming items when it had no
+    /// context. Shuffle and repeat come back too.
+    fn restore_listening_history(&mut self, index: usize) {
+        let Some(entry) = self.listening_history.entries().get(index).cloned() else {
+            return;
+        };
+        if entry.uri.is_empty() {
+            return;
+        }
+        self.set_shuffle(entry.shuffle);
+        self.set_repeat(RepeatMode::from_api(&entry.repeat));
+        let mut request = match entry.context_uri.as_deref().filter(|uri| !uri.is_empty()) {
+            Some(context) => PlayRequest::context(context).starting_at_uri(entry.uri.clone()),
+            None => {
+                let mut uris = vec![entry.uri.clone()];
+                if let Some(queue) = &entry.queue {
+                    uris.extend(
+                        queue
+                            .iter()
+                            .map(|item| item.uri.clone())
+                            .filter(|uri| !uri.is_empty()),
+                    );
+                }
+                PlayRequest::tracks(uris).starting_at_index(0)
+            }
+        };
+        request.position_ms = entry.position_ms;
+        self.play_resumed(request);
+    }
+
     fn toggle_play(&mut self) {
         let playing = self.now_playing().map(|now| now.playing);
         match self.target() {
@@ -12109,6 +12183,7 @@ impl App {
         match action {
             Action::Next
             | Action::PlayContext { .. }
+            | Action::RestoreHistory { .. }
             | Action::PlayUris { .. }
             | Action::PlayEpisode { .. }
             | Action::PlayFromRow { .. }
@@ -13226,6 +13301,7 @@ impl App {
             && matches!(
                 &action,
                 Action::PlayContext { .. }
+                    | Action::RestoreHistory { .. }
                     | Action::PlayEpisode { .. }
                     | Action::PlayUris { .. }
                     | Action::PlayFromRow { .. }
@@ -13236,6 +13312,7 @@ impl App {
             && matches!(
                 &action,
                 Action::PlayContext { .. }
+                    | Action::RestoreHistory { .. }
                     | Action::PlaySearch { .. }
                     | Action::PlaySearchMatch { .. }
                     | Action::PlayEpisode { .. }
@@ -13373,6 +13450,7 @@ impl App {
                 request.offset_position = offset_index;
                 self.play_request(request, false);
             }
+            Action::RestoreHistory { index } => self.restore_listening_history(index),
             // Answered by the search's response, which plays the match.
             // Taking the serial here, not when the command arrives, keeps
             // a play queued before it from superseding it.
@@ -14594,6 +14672,13 @@ impl App {
                 self.plays.save(&self.files, &self.dirs.history_file());
                 self.rebuild_recents();
                 self.toast(gettext(self.locale, "Play history cleared"));
+            }
+            Action::ClearListeningHistory => {
+                self.listening_history.clear();
+                self.listening_history
+                    .save(&self.files, &self.dirs.listening_history_file());
+                self.dialog = None;
+                self.toast(gettext(self.locale, "History cleared"));
             }
             Action::ClearAudioCache => {
                 if !self.clearing_audio_cache {
@@ -15909,6 +15994,12 @@ impl App {
     pub fn save_state(&mut self) {
         self.save_settings();
         self.save_session();
+        if let Some(uri) = &self.resume_track {
+            self.listening_history
+                .update_position(uri, self.resume_position_ms);
+        }
+        self.listening_history
+            .save(&self.files, &self.dirs.listening_history_file());
     }
 
     /// Write the restorable session: page, recents, resume point, sorts.
@@ -36813,6 +36904,178 @@ mod tests {
         }
         app.backend.shutdown();
         let _ = std::fs::remove_dir_all(state_dir);
+    }
+
+    /// A track change is one history entry. A seek, a pause or Repeat One
+    /// starting the same song again is not a new one.
+    #[test]
+    fn a_track_change_is_one_history_entry() {
+        let mut app = test_app("listening-history-record");
+        app.remote = None;
+        app.selected_device = None;
+        let state = |sequence, uri: &str| LocalState {
+            connected: true,
+            playback: Playback::Playing,
+            track_sequence: sequence,
+            track: Some(crate::player::LocalTrack {
+                uri: uri.into(),
+                title: format!("Song {uri}"),
+                duration_ms: 180_000,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        app.queue = Loadable::Loaded(Queue {
+            currently_playing: None,
+            queue: vec![crate::api::models::PlayableItem::Track(
+                crate::api::models::Track {
+                    id: Some("next".into()),
+                    uri: "spotify:track:next".into(),
+                    name: "Next".into(),
+                    ..Default::default()
+                },
+            )],
+        });
+        app.handle_local(state(1, "spotify:track:first"));
+        assert_eq!(app.listening_history.entries().len(), 1);
+        assert_eq!(
+            app.listening_history.entries()[0].track_name,
+            "Song spotify:track:first"
+        );
+        let entry = &app.listening_history.entries()[0];
+        assert!(entry.is_this_device);
+        assert_eq!(entry.device_name.as_deref(), Some("Spotifast"));
+        assert_eq!(
+            entry.queue.as_ref().unwrap()[0].uri,
+            "spotify:track:next",
+            "the queue in memory goes with the entry"
+        );
+
+        let mut seeked = app.local.clone();
+        seeked.seek_sequence += 1;
+        seeked.position_ms = 30_000;
+        app.handle_local(seeked);
+        assert_eq!(app.listening_history.entries().len(), 1);
+
+        app.handle_local(state(2, "spotify:track:first"));
+        assert_eq!(
+            app.listening_history.entries().len(),
+            1,
+            "Repeat One is the same entry"
+        );
+
+        app.handle_local(state(3, "spotify:track:second"));
+        assert_eq!(app.listening_history.entries().len(), 2);
+        assert_eq!(
+            app.listening_history.entries()[0].uri,
+            "spotify:track:second"
+        );
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn restoring_a_history_entry_plays_its_context_and_settings() {
+        let mut app = test_app("listening-history-restore-context");
+        app.remote = None;
+        app.selected_device = None;
+        app.local_ready = true;
+        app.local = LocalState {
+            connected: false,
+            track: Some(crate::player::LocalTrack {
+                uri: "spotify:track:now".into(),
+                duration_ms: 180_000,
+                ..Default::default()
+            }),
+            playback: Playback::Playing,
+            ..Default::default()
+        };
+        app.listening_history
+            .record(crate::listening_history::Entry {
+                uri: "spotify:track:past".into(),
+                context_uri: Some("spotify:album:record".into()),
+                position_ms: 42_000,
+                shuffle: true,
+                repeat: "context".into(),
+                ..Default::default()
+            });
+        let ctx = egui::Context::default();
+        app.apply(Action::RestoreHistory { index: 0 }, &ctx);
+        let request = app.queued_play.as_ref().expect("held for the local engine");
+        assert_eq!(request.context_uri.as_deref(), Some("spotify:album:record"));
+        assert_eq!(request.offset_uri.as_deref(), Some("spotify:track:past"));
+        assert_eq!(request.position_ms, 42_000);
+        assert!(app.shuffle_wanted);
+        assert_eq!(app.local.repeat, RepeatMode::Context);
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn restoring_without_a_context_plays_the_saved_queue() {
+        let mut app = test_app("listening-history-restore-queue");
+        app.remote = None;
+        app.selected_device = None;
+        app.local_ready = true;
+        app.local = LocalState {
+            connected: false,
+            track: Some(crate::player::LocalTrack {
+                uri: "spotify:track:now".into(),
+                duration_ms: 180_000,
+                ..Default::default()
+            }),
+            playback: Playback::Playing,
+            ..Default::default()
+        };
+        app.listening_history
+            .record(crate::listening_history::Entry {
+                uri: "spotify:track:past".into(),
+                queue: Some(vec![
+                    crate::listening_history::QueuedItem {
+                        id: Some("next".into()),
+                        name: "Next".into(),
+                        uri: "spotify:track:next".into(),
+                    },
+                    crate::listening_history::QueuedItem {
+                        id: Some("after".into()),
+                        name: "After".into(),
+                        uri: "spotify:track:after".into(),
+                    },
+                ]),
+                ..Default::default()
+            });
+        let ctx = egui::Context::default();
+        app.apply(Action::RestoreHistory { index: 0 }, &ctx);
+        let request = app.queued_play.as_ref().expect("held for the local engine");
+        assert_eq!(
+            request.uris,
+            [
+                "spotify:track:past",
+                "spotify:track:next",
+                "spotify:track:after"
+            ]
+        );
+        assert_eq!(request.offset_position, Some(0));
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn clearing_the_listening_history_empties_the_file() {
+        let mut app = test_app("listening-history-clear");
+        app.listening_history
+            .record(crate::listening_history::Entry {
+                uri: "spotify:track:a".into(),
+                ..Default::default()
+            });
+        app.listening_history
+            .save(&app.files, &app.dirs.listening_history_file());
+        app.flush_files();
+        let ctx = egui::Context::default();
+        app.apply(Action::ClearListeningHistory, &ctx);
+        assert!(app.listening_history.is_empty());
+        app.flush_files();
+        let read =
+            crate::listening_history::ListeningHistory::load(&app.dirs.listening_history_file());
+        assert!(read.is_empty());
+        app.backend.shutdown();
     }
 
     #[test]

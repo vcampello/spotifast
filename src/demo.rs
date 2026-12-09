@@ -374,6 +374,51 @@ pub fn populate(app: &mut App) {
         app.saved.insert(track.uri.clone(), index % 3 == 0);
     }
 
+    let now = Timestamp::now();
+    for (index, track) in tracks.iter().take(6).enumerate() {
+        app.listening_history
+            .record(crate::listening_history::Entry {
+                timestamp: Timestamp::from_second(now.as_second() - 3_600 * (index as i64 + 1))
+                    .expect("a demo history timestamp")
+                    .to_string(),
+                uri: track.uri.clone(),
+                track_id: track.id.clone(),
+                track_name: track.name.clone(),
+                artists: track
+                    .artists
+                    .iter()
+                    .map(|artist| artist.name.clone())
+                    .collect(),
+                album: track.album.as_ref().map(|album| album.name.clone()),
+                context_uri: Some(playlists[2].uri.clone()),
+                context_name: Some(playlists[2].name.clone()),
+                device_name: Some(if index == 2 {
+                    "Living Room".into()
+                } else {
+                    "Spotifast".into()
+                }),
+                is_this_device: index != 2,
+                duration_ms: track.duration_ms,
+                position_ms: 42_000 + index as u32 * 1_000,
+                is_playing: false,
+                shuffle: index.is_multiple_of(2),
+                repeat: "off".into(),
+                art_url: track.image(64).map(str::to_string),
+                queue: Some(
+                    tracks
+                        .iter()
+                        .skip(index + 1)
+                        .take(3)
+                        .map(|queued| crate::listening_history::QueuedItem {
+                            id: queued.id.clone(),
+                            name: queued.name.clone(),
+                            uri: queued.uri.clone(),
+                        })
+                        .collect(),
+                ),
+            });
+    }
+
     // Playlist page.
     let mut playlist_page = PlaylistPage {
         playlist: Loadable::Loaded(playlists[1].clone()),
@@ -14208,6 +14253,41 @@ mod tests {
             }),
             "the selected category replaces the placeholders"
         );
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn the_history_page_lists_recorded_tracks() {
+        let (ctx, mut app) = accessible_app("history-page");
+        assert_eq!(Page::decode("history"), Some(Page::History));
+        app.open(Page::History);
+        let text = view_frame(&ctx, &mut app, vec![], crate::ui::history::show)
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect::<Vec<_>>();
+        assert!(text.iter().any(|line| line == "History"));
+        let newest = app.listening_history.entries()[0].clone();
+        assert!(
+            text.iter().any(|line| line == &newest.track_name),
+            "the newest history entry is drawn: {text:?}"
+        );
+        assert!(
+            text.iter().any(|line| line.contains("On Living Room")),
+            "another device is named: {text:?}"
+        );
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn the_history_page_says_when_there_is_nothing_yet() {
+        let (ctx, mut app) = accessible_app("history-empty");
+        app.listening_history.clear();
+        app.open(Page::History);
+        let text = view_frame(&ctx, &mut app, vec![], crate::ui::history::show)
+            .into_iter()
+            .map(|(text, _)| text)
+            .collect::<Vec<_>>();
+        assert!(text.iter().any(|line| line == "No history yet"), "{text:?}");
         app.backend.shutdown();
     }
 }

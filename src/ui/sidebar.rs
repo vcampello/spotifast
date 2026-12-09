@@ -1165,6 +1165,10 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
                 filter = value;
             }
         }
+        let history = gettext(locale, "History");
+        if theme::soft_button(ui, &palette, None, &history, page == Page::History).clicked() {
+            app.actions.push(Action::Open(Page::History));
+        }
     });
     let sort = selected_sort(app, filter);
     ui.add_space(4.0);
