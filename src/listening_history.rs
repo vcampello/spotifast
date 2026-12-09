@@ -2,8 +2,8 @@
 //!
 //! This is separate from [`crate::history`]: that one counts a play after a
 //! stretch of listening and merges Spotify's reports for the Recent tab. This
-//! one records every track change, with the context, the upcoming queue, and
-//! the position, so the History page can restore a session.
+//! one records each listening session, with the context, the upcoming queue,
+//! and the position, so the History page can restore a session.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -41,10 +41,10 @@ pub struct QueuedItem {
     pub uri: String,
 }
 
-/// One track change.
+/// The latest state of one listening session.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Entry {
-    /// RFC 3339, UTC.
+    /// RFC 3339, UTC, when the session started.
     #[serde(default)]
     pub timestamp: String,
     #[serde(default)]
@@ -131,10 +131,14 @@ impl Entry {
     }
 }
 
-/// The listening history, newest first.
+/// The listening history, newest session first.
 #[derive(Default)]
 pub struct ListeningHistory {
     entries: Vec<Entry>,
+    /// The session the newest entry belongs to, while this run keeps playing
+    /// it. `None` after loading the file, so a resumed run starts a new
+    /// session.
+    last_session: Option<String>,
     /// Set when the in-memory list differs from the file.
     dirty: bool,
     /// Set by the file writer when a handed-over write failed.
@@ -184,19 +188,34 @@ impl ListeningHistory {
         self.entries.is_empty()
     }
 
-    /// Records a track change unless it names the same track as the newest
-    /// entry. Returns whether it was added.
-    pub fn record(&mut self, entry: Entry) -> bool {
-        if !entry.uri.is_empty()
-            && self
-                .entries
-                .first()
-                .is_some_and(|newest| newest.uri == entry.uri)
+    /// Records the latest state of `session`. The newest entry is updated
+    /// while the same session plays; a different session starts a new entry.
+    /// The session's start time and context stay as they were.
+    pub fn record(&mut self, entry: Entry, session: &str) -> bool {
+        if self.last_session.as_deref() == Some(session)
+            && let Some(newest) = self.entries.first_mut()
         {
-            return false;
+            let timestamp = newest.timestamp.clone();
+            let context_uri = newest.context_uri.clone();
+            let context_name = if entry.context_uri == context_uri {
+                entry
+                    .context_name
+                    .clone()
+                    .or_else(|| newest.context_name.clone())
+            } else {
+                newest.context_name.clone()
+            };
+            let mut entry = entry;
+            entry.timestamp = timestamp;
+            entry.context_uri = context_uri;
+            entry.context_name = context_name;
+            *newest = entry;
+            self.dirty = true;
+            return true;
         }
         self.entries.insert(0, entry);
         self.entries.truncate(KEPT);
+        self.last_session = Some(session.to_string());
         self.dirty = true;
         true
     }
@@ -213,6 +232,7 @@ impl ListeningHistory {
     }
 
     pub fn clear(&mut self) {
+        self.last_session = None;
         if self.entries.is_empty() {
             return;
         }
@@ -269,11 +289,19 @@ mod tests {
     }
 
     #[test]
-    fn records_newest_first_and_skips_the_same_track_twice() {
+    fn one_session_updates_the_same_entry() {
         let mut history = ListeningHistory::default();
-        assert!(history.record(entry("spotify:track:a")));
-        assert!(!history.record(entry("spotify:track:a")));
-        assert!(history.record(entry("spotify:track:b")));
+        assert!(history.record(entry("spotify:track:a"), "session-1"));
+        assert!(history.record(entry("spotify:track:b"), "session-1"));
+        assert_eq!(history.entries().len(), 1);
+        assert_eq!(history.entries()[0].uri, "spotify:track:b");
+    }
+
+    #[test]
+    fn a_different_session_starts_a_new_entry() {
+        let mut history = ListeningHistory::default();
+        history.record(entry("spotify:track:a"), "session-1");
+        history.record(entry("spotify:track:b"), "session-2");
         let uris: Vec<_> = history
             .entries()
             .iter()
@@ -283,10 +311,35 @@ mod tests {
     }
 
     #[test]
+    fn a_session_keeps_its_start_time_and_context() {
+        let mut first = entry("spotify:track:a");
+        first.timestamp = "2026-09-01T09:00:00Z".into();
+        first.context_uri = Some("spotify:playlist:mix".into());
+        first.context_name = Some("Mix".into());
+        let mut second = entry("spotify:track:b");
+        second.timestamp = "2026-09-01T10:00:00Z".into();
+        second.context_uri = Some("spotify:playlist:mix".into());
+        second.context_name = Some("Mix".into());
+        let mut history = ListeningHistory::default();
+        history.record(first, "session-1");
+        history.record(second, "session-1");
+        assert_eq!(history.entries().len(), 1);
+        assert_eq!(history.entries()[0].timestamp, "2026-09-01T09:00:00Z");
+        assert_eq!(history.entries()[0].uri, "spotify:track:b");
+        assert_eq!(
+            history.entries()[0].context_uri.as_deref(),
+            Some("spotify:playlist:mix")
+        );
+    }
+
+    #[test]
     fn keeps_only_the_newest_entries() {
         let mut history = ListeningHistory::default();
         for index in 0..KEPT + 5 {
-            history.record(entry(&format!("spotify:track:{index}")));
+            history.record(
+                entry(&format!("spotify:track:{index}")),
+                &format!("session-{index}"),
+            );
         }
         assert_eq!(history.entries().len(), KEPT);
         assert_eq!(
@@ -326,8 +379,8 @@ mod tests {
         let path = temp_path("save");
         let files = Writer::new();
         let mut history = ListeningHistory::default();
-        history.record(entry("spotify:track:a"));
-        history.record(entry("spotify:track:b"));
+        history.record(entry("spotify:track:a"), "session-1");
+        history.record(entry("spotify:track:b"), "session-2");
         history.save(&files, &path);
         assert!(files.flush(Duration::from_secs(10)));
         let read = ListeningHistory::load(&path);
@@ -341,10 +394,31 @@ mod tests {
     }
 
     #[test]
+    fn a_loaded_file_starts_a_new_session() {
+        use fastframe_file::Writer;
+        use std::time::Duration;
+
+        let path = temp_path("new-run");
+        let files = Writer::new();
+        let mut history = ListeningHistory::default();
+        history.record(entry("spotify:track:a"), "session-1");
+        history.save(&files, &path);
+        assert!(files.flush(Duration::from_secs(10)));
+        let mut read = ListeningHistory::load(&path);
+        read.record(entry("spotify:track:b"), "session-1");
+        assert_eq!(
+            read.entries().len(),
+            2,
+            "a new run adds a session rather than updating the loaded one"
+        );
+        std::fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
     fn the_newest_position_is_kept_for_restoring() {
         let mut history = ListeningHistory::default();
-        history.record(entry("spotify:track:a"));
-        history.record(entry("spotify:track:b"));
+        history.record(entry("spotify:track:a"), "session-1");
+        history.record(entry("spotify:track:b"), "session-2");
         history.update_position("spotify:track:a", 42_000);
         assert_eq!(history.entries()[1].position_ms, 0);
         history.update_position("spotify:track:b", 12_000);

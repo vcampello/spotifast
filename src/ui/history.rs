@@ -27,7 +27,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(4.0);
     theme::text(
         ui,
-        gettext(locale, "Restore a track and the queue it played from.").as_ref(),
+        gettext(locale, "Restore a session from where it left off.").as_ref(),
         theme::regular(13.0),
         palette.secondary,
     );
@@ -115,12 +115,12 @@ fn row(app: &mut App, ui: &mut egui::Ui, index: usize) {
         );
         text.set_clip_rect(text_rect);
         text.spacing_mut().item_spacing.y = 2.0;
-        theme::text(
-            &mut text,
-            entry.track_name.as_str(),
-            theme::medium(14.0),
-            palette.text,
-        );
+        let title = entry
+            .context_name
+            .as_deref()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&entry.track_name);
+        theme::text(&mut text, title, theme::medium(14.0), palette.text);
         let subtitle = subtitle(app, &entry);
         theme::text(
             &mut text,
@@ -148,9 +148,15 @@ fn row(app: &mut App, ui: &mut egui::Ui, index: usize) {
         ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
     let response = response.on_hover_text(gettext(locale, "Restore session"));
-    response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &entry.track_name)
-    });
+    let label = entry
+        .context_name
+        .as_deref()
+        .filter(|name| !name.is_empty())
+        .map_or_else(
+            || entry.track_name.clone(),
+            |context| format!("{context}: {}", entry.track_name),
+        );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
     theme::focus_ring(ui, &response);
     if response.clicked() {
         app.actions.push(Action::RestoreHistory { index });
@@ -160,13 +166,20 @@ fn row(app: &mut App, ui: &mut egui::Ui, index: usize) {
 fn subtitle(app: &App, entry: &crate::listening_history::Entry) -> String {
     let locale = app.locale;
     let mut parts = Vec::new();
-    if !entry.artists.is_empty() {
-        parts.push(entry.artists.join(", "));
-    }
-    if let Some(context) = &entry.context_name {
-        parts.push(context.clone());
-    } else if let Some(album) = &entry.album {
-        parts.push(album.clone());
+    if entry.context_name.is_some() {
+        if !entry.track_name.is_empty() {
+            parts.push(entry.track_name.clone());
+        }
+        if !entry.artists.is_empty() {
+            parts.push(entry.artists.join(", "));
+        }
+    } else {
+        if !entry.artists.is_empty() {
+            parts.push(entry.artists.join(", "));
+        }
+        if let Some(album) = &entry.album {
+            parts.push(album.clone());
+        }
     }
     if !entry.is_this_device
         && let Some(device) = &entry.device_name

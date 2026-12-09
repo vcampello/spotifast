@@ -660,6 +660,9 @@ pub struct App {
     /// Every track change, with the session to restore. See
     /// [`crate::listening_history`].
     pub listening_history: crate::listening_history::ListeningHistory,
+    /// Bumped when a new play starts on this computer, so songs advancing in
+    /// the same playlist, album, radio, or queue update one history session.
+    history_session: u64,
     /// Writes settings, session and history off the UI thread.
     files: fastframe_file::Writer,
     /// Current track timing used to decide when a play counts.
@@ -1466,6 +1469,7 @@ impl App {
             home: HomeData::default(),
             plays,
             listening_history,
+            history_session: 0,
             files: fastframe_file::Writer::new(),
             listening: None,
             recents: crate::model::CursorList::default(),
@@ -4706,15 +4710,16 @@ impl App {
 
     /// Adds a confirmed track change to the listening history and hands the
     /// file to the writer. This runs only when the track changed, so a seek,
-    /// a volume change or an ordinary poll adds nothing.
+    /// a volume change or an ordinary poll adds nothing. A session keeps one
+    /// entry while its songs advance.
     fn record_listening_history(&mut self, now: &NowPlaying) {
         let device_id = self
             .remote
             .as_ref()
             .and_then(|remote| remote.state.device.as_ref())
-            .and_then(|device| device.id.as_deref());
+            .and_then(|device| device.id.clone());
         let is_this_device = now.local
-            || device_id.is_some_and(|id| {
+            || device_id.as_deref().is_some_and(|id| {
                 Some(id) == self.local_device_id.as_deref()
                     || Some(id) == self.soloist_device_id.as_deref()
             });
@@ -4723,6 +4728,13 @@ impl App {
             .clone()
             .or_else(|| now.local.then(|| self.settings.device_name.clone()));
         let context_uri = self.playing_context_uri();
+        let session = history_session_key(
+            now.local,
+            self.history_session,
+            device_id.as_deref(),
+            context_uri.as_deref(),
+            &now.uri,
+        );
         let context_name = self.playing_from().map(|from| from.name);
         let entry = crate::listening_history::Entry::new(
             now,
@@ -4732,7 +4744,7 @@ impl App {
             is_this_device,
             device_name,
         );
-        if self.listening_history.record(entry) {
+        if self.listening_history.record(entry, &session) {
             self.listening_history
                 .save(&self.files, &self.dirs.listening_history_file());
         }
@@ -11224,6 +11236,9 @@ impl App {
         if self.soloist_waiting() && !self.soloist_recovering() {
             return;
         }
+        // A new play is a new listening session. Songs advancing in it do
+        // not come through here, so they keep the same entry.
+        self.history_session = self.history_session.wrapping_add(1);
         // Whatever starts now outranks a play-search still in flight.
         self.supersede_play_search();
         // A play from a row names its row again after this.
@@ -16599,6 +16614,28 @@ fn liked_songs_as_list(request: PlayRequest, loaded: &[&str], base_offset: u32) 
 /// its own rather than a list of one: Spotify resolves a track's URI as a
 /// context, and a context with a URI is what librespot's autoplay carries
 /// on from when it ends, the way one song from a search does in Spotify.
+/// The identity of one listening session. A local play counts from
+/// `history_session`; another device is kept together by its device and
+/// context, or by its device alone for a manual queue.
+fn history_session_key(
+    local: bool,
+    history_session: u64,
+    device_id: Option<&str>,
+    context_uri: Option<&str>,
+    uri: &str,
+) -> String {
+    if local {
+        format!("local:{history_session}")
+    } else {
+        match (device_id, context_uri) {
+            (Some(device), Some(context)) => format!("remote:{device}:{context}"),
+            (Some(device), None) => format!("remote:{device}"),
+            (None, Some(context)) => format!("remote:unknown:{context}"),
+            (None, None) => format!("remote:unknown:{uri}"),
+        }
+    }
+}
+
 fn local_load(request: &PlayRequest, shuffle: bool) -> LoadSpec {
     let single_song = request.context_uri.is_none()
         && request.uris.len() == 1
@@ -36906,10 +36943,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(state_dir);
     }
 
-    /// A track change is one history entry. A seek, a pause or Repeat One
-    /// starting the same song again is not a new one.
+    /// Songs advancing in one session update one entry. A seek, a pause or
+    /// Repeat One starting the same song again is not a new one. A new play
+    /// starts a new entry.
     #[test]
-    fn a_track_change_is_one_history_entry() {
+    fn one_session_updates_one_history_entry() {
         let mut app = test_app("listening-history-record");
         app.remote = None;
         app.selected_device = None;
@@ -36938,6 +36976,7 @@ mod tests {
         });
         app.handle_local(state(1, "spotify:track:first"));
         assert_eq!(app.listening_history.entries().len(), 1);
+        let started_at = app.listening_history.entries()[0].timestamp.clone();
         assert_eq!(
             app.listening_history.entries()[0].track_name,
             "Song spotify:track:first"
@@ -36961,16 +37000,78 @@ mod tests {
         assert_eq!(
             app.listening_history.entries().len(),
             1,
-            "Repeat One is the same entry"
+            "Repeat One is the same session"
         );
 
         app.handle_local(state(3, "spotify:track:second"));
-        assert_eq!(app.listening_history.entries().len(), 2);
+        assert_eq!(
+            app.listening_history.entries().len(),
+            1,
+            "the next song updates the same session"
+        );
         assert_eq!(
             app.listening_history.entries()[0].uri,
             "spotify:track:second"
         );
+        assert_eq!(
+            app.listening_history.entries()[0].timestamp,
+            started_at,
+            "the session keeps its start time"
+        );
+
+        app.play_request(
+            PlayRequest::tracks(vec!["spotify:track:third".into()]),
+            false,
+        );
+        app.handle_local(state(4, "spotify:track:third"));
+        assert_eq!(app.listening_history.entries().len(), 2);
+        assert_eq!(
+            app.listening_history.entries()[0].uri,
+            "spotify:track:third"
+        );
         app.backend.shutdown();
+    }
+
+    #[test]
+    fn a_new_play_starts_a_new_history_session() {
+        let mut app = test_app("listening-history-new-play");
+        assert_eq!(app.history_session, 0);
+        app.play_request(PlayRequest::tracks(vec!["spotify:track:a".into()]), false);
+        assert_eq!(app.history_session, 1);
+        app.play_request(PlayRequest::tracks(vec!["spotify:track:b".into()]), false);
+        assert_eq!(app.history_session, 2);
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn history_sessions_group_a_device_and_its_context() {
+        assert_eq!(
+            history_session_key(true, 7, Some("phone"), Some("ctx"), "track-a"),
+            "local:7"
+        );
+        assert_eq!(
+            history_session_key(false, 0, Some("phone"), Some("ctx"), "track-a"),
+            "remote:phone:ctx"
+        );
+        assert_eq!(
+            history_session_key(false, 0, Some("phone"), Some("other"), "track-a"),
+            "remote:phone:other",
+            "another context is another session"
+        );
+        assert_eq!(
+            history_session_key(false, 0, Some("phone"), None, "track-a"),
+            "remote:phone",
+            "a manual queue is grouped by its device"
+        );
+        assert_eq!(
+            history_session_key(false, 0, None, Some("ctx"), "track-a"),
+            "remote:unknown:ctx"
+        );
+        assert_ne!(
+            history_session_key(false, 0, None, None, "track-a"),
+            history_session_key(false, 0, None, None, "track-b"),
+            "an unnamed device with no context keeps one entry per track"
+        );
     }
 
     #[test]
@@ -36989,15 +37090,17 @@ mod tests {
             playback: Playback::Playing,
             ..Default::default()
         };
-        app.listening_history
-            .record(crate::listening_history::Entry {
+        app.listening_history.record(
+            crate::listening_history::Entry {
                 uri: "spotify:track:past".into(),
                 context_uri: Some("spotify:album:record".into()),
                 position_ms: 42_000,
                 shuffle: true,
                 repeat: "context".into(),
                 ..Default::default()
-            });
+            },
+            "restore-context",
+        );
         let ctx = egui::Context::default();
         app.apply(Action::RestoreHistory { index: 0 }, &ctx);
         let request = app.queued_play.as_ref().expect("held for the local engine");
@@ -37025,8 +37128,8 @@ mod tests {
             playback: Playback::Playing,
             ..Default::default()
         };
-        app.listening_history
-            .record(crate::listening_history::Entry {
+        app.listening_history.record(
+            crate::listening_history::Entry {
                 uri: "spotify:track:past".into(),
                 queue: Some(vec![
                     crate::listening_history::QueuedItem {
@@ -37041,7 +37144,9 @@ mod tests {
                     },
                 ]),
                 ..Default::default()
-            });
+            },
+            "restore-queue",
+        );
         let ctx = egui::Context::default();
         app.apply(Action::RestoreHistory { index: 0 }, &ctx);
         let request = app.queued_play.as_ref().expect("held for the local engine");
@@ -37060,11 +37165,13 @@ mod tests {
     #[test]
     fn clearing_the_listening_history_empties_the_file() {
         let mut app = test_app("listening-history-clear");
-        app.listening_history
-            .record(crate::listening_history::Entry {
+        app.listening_history.record(
+            crate::listening_history::Entry {
                 uri: "spotify:track:a".into(),
                 ..Default::default()
-            });
+            },
+            "clear",
+        );
         app.listening_history
             .save(&app.files, &app.dirs.listening_history_file());
         app.flush_files();

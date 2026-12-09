@@ -699,21 +699,23 @@ Storage shows its location and has a **Clear history** button.
 
 ## History
 
-The **History** chip beside the Library filters opens every track change,
-newest first. It keeps up to 500 entries with the song or episode, its artists
-and album, the context it played from, the device, the time, the position,
-shuffle and repeat, and the next ten queued items when the queue was already
-loaded.
+The **History** chip beside the Library filters opens one entry per listening
+session, newest first. A playlist, album, radio, show, Liked Songs, or a manual
+Playing next queue is one session. As its songs advance, the row updates to the
+current song, position, artists, device, shuffle and repeat, and the next ten
+queued items when the queue was already loaded. The row leads with the context
+that started the session and shows its last song underneath. The time shown is
+when the session started. Starting another context or queue adds a new row.
 
 Choosing an entry restores that session: its context starts at the saved song
-and position, with shuffle and repeat as they were. An entry without a context
+and position, with shuffle and repeat as they were. A session without a context
 plays the saved song and the stored upcoming items. Playback goes to the device
 chosen now, which need not be the one named in the entry.
 
 History is not the Recent tab. Recent counts a play after about 30 seconds and
-mixes in Spotify's own reports, while History records each track change and is
-never uploaded. **Clear history** on the History page removes every entry; the
-History file is `listening-history.json` in the state folder and is safe to
+mixes in Spotify's own reports, while History records each listening session and
+is never uploaded. **Clear history** on the History page removes every session;
+the History file is `listening-history.json` in the state folder and is safe to
 delete. Settings → Storage's **Clear history** still clears only the Recent
 tab's play history.
 

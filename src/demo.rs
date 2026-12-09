@@ -375,49 +375,72 @@ pub fn populate(app: &mut App) {
     }
 
     let now = Timestamp::now();
-    for (index, track) in tracks.iter().take(6).enumerate() {
-        app.listening_history
-            .record(crate::listening_history::Entry {
-                timestamp: Timestamp::from_second(now.as_second() - 3_600 * (index as i64 + 1))
-                    .expect("a demo history timestamp")
-                    .to_string(),
-                uri: track.uri.clone(),
-                track_id: track.id.clone(),
-                track_name: track.name.clone(),
-                artists: track
-                    .artists
+    let at = |hours: i64| {
+        Timestamp::from_second(now.as_second() - 3_600 * hours)
+            .expect("a demo history timestamp")
+            .to_string()
+    };
+    let history = |index: usize,
+                   timestamp: String,
+                   context: Option<&Playlist>,
+                   device: &str,
+                   is_this_device: bool| {
+        let track = &tracks[index];
+        crate::listening_history::Entry {
+            timestamp,
+            uri: track.uri.clone(),
+            track_id: track.id.clone(),
+            track_name: track.name.clone(),
+            artists: track
+                .artists
+                .iter()
+                .map(|artist| artist.name.clone())
+                .collect(),
+            album: track.album.as_ref().map(|album| album.name.clone()),
+            context_uri: context.map(|playlist| playlist.uri.clone()),
+            context_name: context.map(|playlist| playlist.name.clone()),
+            device_name: Some(device.into()),
+            is_this_device,
+            duration_ms: track.duration_ms,
+            position_ms: 42_000 + index as u32 * 1_000,
+            is_playing: false,
+            shuffle: index.is_multiple_of(2),
+            repeat: "off".into(),
+            art_url: track.image(64).map(str::to_string),
+            queue: Some(
+                tracks
                     .iter()
-                    .map(|artist| artist.name.clone())
+                    .skip(index + 1)
+                    .take(3)
+                    .map(|queued| crate::listening_history::QueuedItem {
+                        id: queued.id.clone(),
+                        name: queued.name.clone(),
+                        uri: queued.uri.clone(),
+                    })
                     .collect(),
-                album: track.album.as_ref().map(|album| album.name.clone()),
-                context_uri: Some(playlists[2].uri.clone()),
-                context_name: Some(playlists[2].name.clone()),
-                device_name: Some(if index == 2 {
-                    "Living Room".into()
-                } else {
-                    "Spotifast".into()
-                }),
-                is_this_device: index != 2,
-                duration_ms: track.duration_ms,
-                position_ms: 42_000 + index as u32 * 1_000,
-                is_playing: false,
-                shuffle: index.is_multiple_of(2),
-                repeat: "off".into(),
-                art_url: track.image(64).map(str::to_string),
-                queue: Some(
-                    tracks
-                        .iter()
-                        .skip(index + 1)
-                        .take(3)
-                        .map(|queued| crate::listening_history::QueuedItem {
-                            id: queued.id.clone(),
-                            name: queued.name.clone(),
-                            uri: queued.uri.clone(),
-                        })
-                        .collect(),
-                ),
-            });
-    }
+            ),
+        }
+    };
+    // One session for the playlist, updating as its songs advance.
+    app.listening_history.record(
+        history(0, at(3), Some(&playlists[2]), "Spotifast", true),
+        "demo-sunday",
+    );
+    app.listening_history.record(
+        history(1, at(2), Some(&playlists[2]), "Spotifast", true),
+        "demo-sunday",
+    );
+    app.listening_history.record(
+        history(2, at(1), Some(&playlists[2]), "Spotifast", true),
+        "demo-sunday",
+    );
+    // A later session from another device, and a manual queue.
+    app.listening_history.record(
+        history(3, at(2), Some(&playlists[0]), "Living Room", false),
+        "demo-discover",
+    );
+    app.listening_history
+        .record(history(4, at(1), None, "Spotifast", true), "demo-manual");
 
     // Playlist page.
     let mut playlist_page = PlaylistPage {
@@ -14266,10 +14289,25 @@ mod tests {
             .map(|(text, _)| text)
             .collect::<Vec<_>>();
         assert!(text.iter().any(|line| line == "History"));
+        assert_eq!(
+            app.listening_history.entries().len(),
+            3,
+            "three sessions, not one row per song"
+        );
         let newest = app.listening_history.entries()[0].clone();
         assert!(
             text.iter().any(|line| line == &newest.track_name),
-            "the newest history entry is drawn: {text:?}"
+            "the newest session is drawn: {text:?}"
+        );
+        for context in ["Sunday morning", "Discover Weekly"] {
+            assert!(
+                text.iter().any(|line| line == context),
+                "the context leads the row: {text:?}"
+            );
+        }
+        assert!(
+            text.iter().any(|line| line.starts_with("Shadows")),
+            "the playlist session keeps its latest song: {text:?}"
         );
         assert!(
             text.iter().any(|line| line.contains("On Living Room")),

@@ -165,7 +165,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         egui::Label::new(
                             egui::RichText::new(gettext(
                                 locale,
-                                "Every track change is removed from History. The Recent tab and your play history stay.",
+                                "Every listening session is removed from History. The Recent tab and your play history stay.",
                             ))
                             .font(theme::regular(14.0))
                             .color(palette.secondary),

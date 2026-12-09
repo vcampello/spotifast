@@ -64,21 +64,23 @@ estimate here.
 
 ### Listening history
 
-The Library's **History** chip opens every track change, newest first, up to
-500 entries. An entry keeps the time, the song or episode, its artists and
-album, the context it played from, the device, the position, shuffle and repeat,
-and the first ten upcoming items when the queue was already loaded. It makes no
-extra Spotify requests.
+The Library's **History** chip opens one entry per listening session, newest
+first, up to 500 entries. A playlist, album, radio, show, Liked Songs, or a
+manual Playing next queue is one session: as its songs advance, the entry
+updates to the current song, its artists, album, device, position, shuffle,
+repeat, and the first ten upcoming items when the queue was already loaded. The
+time shown is when the session started. Starting another context or queue adds
+a new entry. It makes no extra Spotify requests.
 
 Choosing an entry plays its context at the saved track and position. When the
-entry had no context, it plays the saved track followed by the stored upcoming
+session had no context, it plays the saved track followed by the stored upcoming
 items. Shuffle and repeat are restored as well. Playback goes to the current
 target, which need not be the device named in the entry.
 
 This is separate from `history.json`, which counts a play after 30 seconds and
 feeds the queue panel's Recent tab. **Clear history** on the History page
-removes every listening-history entry; deleting `listening-history.json` does
-the same. Neither file is uploaded.
+removes every listening session; deleting `listening-history.json` does the
+same. Neither file is uploaded.
 
 **Clear audio** removes cached audio in the background, including when signed
 out or audio caching is disabled. It keeps the cache folder, sign-in, volume,
