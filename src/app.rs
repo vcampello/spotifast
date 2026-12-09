@@ -11237,7 +11237,9 @@ impl App {
             return;
         }
         // A new play is a new listening session. Songs advancing in it do
-        // not come through here, so they keep the same entry.
+        // not come through here, so they keep the same entry. A restore marks
+        // its own session again after this.
+        self.listening_history.cancel_resume();
         self.history_session = self.history_session.wrapping_add(1);
         // Whatever starts now outranks a play-search still in flight.
         self.supersede_play_search();
@@ -11857,6 +11859,9 @@ impl App {
         };
         request.position_ms = entry.position_ms;
         self.play_resumed(request);
+        // Once playback confirms, this session moves to the front as the
+        // newest one instead of being recorded a second time.
+        self.listening_history.resume(index);
     }
 
     fn toggle_play(&mut self) {
@@ -37109,6 +37114,73 @@ mod tests {
         assert_eq!(request.position_ms, 42_000);
         assert!(app.shuffle_wanted);
         assert_eq!(app.local.repeat, RepeatMode::Context);
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn restoring_a_session_moves_it_to_the_top_instead_of_adding_one() {
+        let mut app = test_app("listening-history-resume");
+        app.remote = None;
+        app.selected_device = None;
+        app.local_ready = true;
+        app.local = LocalState {
+            connected: false,
+            track: Some(crate::player::LocalTrack {
+                uri: "spotify:track:now".into(),
+                duration_ms: 180_000,
+                ..Default::default()
+            }),
+            playback: Playback::Playing,
+            ..Default::default()
+        };
+        app.listening_history.record(
+            crate::listening_history::Entry {
+                timestamp: "2026-09-01T09:00:00Z".into(),
+                uri: "spotify:track:past".into(),
+                context_uri: Some("spotify:album:record".into()),
+                context_name: Some("Record".into()),
+                ..Default::default()
+            },
+            "older-session",
+        );
+        app.listening_history.record(
+            crate::listening_history::Entry {
+                timestamp: "2026-09-01T10:00:00Z".into(),
+                uri: "spotify:track:newer".into(),
+                context_uri: Some("spotify:playlist:newer".into()),
+                context_name: Some("Newer".into()),
+                ..Default::default()
+            },
+            "newer-session",
+        );
+        let ctx = egui::Context::default();
+        app.apply(Action::RestoreHistory { index: 1 }, &ctx);
+        app.handle_local(LocalState {
+            connected: true,
+            playback: Playback::Playing,
+            track_sequence: 1,
+            track: Some(crate::player::LocalTrack {
+                uri: "spotify:track:past".into(),
+                title: "Record's song".into(),
+                duration_ms: 180_000,
+                ..Default::default()
+            }),
+            ..Default::default()
+        });
+        assert_eq!(
+            app.listening_history.entries().len(),
+            2,
+            "the restored session replaces its row instead of duplicating it"
+        );
+        assert_eq!(app.listening_history.entries()[0].uri, "spotify:track:past");
+        assert_eq!(
+            app.listening_history.entries()[0].context_name.as_deref(),
+            Some("Record")
+        );
+        assert_eq!(
+            app.listening_history.entries()[1].uri,
+            "spotify:track:newer"
+        );
         app.backend.shutdown();
     }
 

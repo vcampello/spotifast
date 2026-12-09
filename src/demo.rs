@@ -2800,6 +2800,7 @@ mod tests {
             let tree = accessible_frame(&ctx, &mut app, vec![]);
             let home = accessible_node(&tree, &gettext(locale, "Home"), Role::Button);
             let search = accessible_node(&tree, &gettext(locale, "Search"), Role::Button);
+            accessible_node(&tree, &gettext(locale, "History"), Role::Button);
             accessible_node(&tree, &gettext(locale, "Create a playlist"), Role::Button);
             accessible_node(&tree, &gettext(locale, "Albums"), Role::Button);
             accessible_node(&tree, &gettext(locale, "Artists"), Role::Button);
@@ -14276,6 +14277,22 @@ mod tests {
             }),
             "the selected category replaces the placeholders"
         );
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn the_sidebar_opens_history_as_a_main_page() {
+        use egui::accesskit::{Action as AccessibleAction, Role};
+        let (ctx, mut app) = accessible_app("history-nav");
+        accessible_frame(&ctx, &mut app, vec![]);
+        let tree = accessible_frame(&ctx, &mut app, vec![]);
+        let history = accessible_node(&tree, "History", Role::Button);
+        accessible_frame(
+            &ctx,
+            &mut app,
+            vec![accessible_action(history, AccessibleAction::Click, None)],
+        );
+        assert_eq!(app.page(), &Page::History);
         app.backend.shutdown();
     }
 

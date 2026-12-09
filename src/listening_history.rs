@@ -139,6 +139,9 @@ pub struct ListeningHistory {
     /// it. `None` after loading the file, so a resumed run starts a new
     /// session.
     last_session: Option<String>,
+    /// The timestamp of an entry whose playback was just restored, until a
+    /// confirmed track change moves it to the front as the newest session.
+    resuming: Option<String>,
     /// Set when the in-memory list differs from the file.
     dirty: bool,
     /// Set by the file writer when a handed-over write failed.
@@ -188,10 +191,45 @@ impl ListeningHistory {
         self.entries.is_empty()
     }
 
-    /// Records the latest state of `session`. The newest entry is updated
-    /// while the same session plays; a different session starts a new entry.
-    /// The session's start time and context stay as they were.
+    /// Marks a session for continuing when its playback starts again. The next
+    /// confirmed track change moves it to the front with the new time instead
+    /// of adding a duplicate row.
+    pub fn resume(&mut self, index: usize) -> bool {
+        let Some(entry) = self.entries.get(index) else {
+            return false;
+        };
+        self.resuming = Some(entry.timestamp.clone());
+        true
+    }
+
+    /// Forgets a resume that never started, so a later track change does not
+    /// move an entry the listener abandoned.
+    pub fn cancel_resume(&mut self) {
+        self.resuming = None;
+    }
+
+    /// Records the latest state of `session`. A resumed session moves to the
+    /// front and keeps its context. Otherwise the newest entry is updated
+    /// while the same session plays, and a different session starts a new
+    /// entry. A session's start time and context stay as they were.
     pub fn record(&mut self, entry: Entry, session: &str) -> bool {
+        if let Some(resumed) = self.resuming.take()
+            && let Some(index) = self
+                .entries
+                .iter()
+                .position(|newest| newest.timestamp == resumed)
+            && belongs_to_resumed(&self.entries[index], &entry)
+        {
+            let resumed = self.entries.remove(index);
+            let mut entry = entry;
+            entry.context_uri = resumed.context_uri.or(entry.context_uri);
+            entry.context_name = resumed.context_name.or(entry.context_name);
+            self.entries.insert(0, entry);
+            self.entries.truncate(KEPT);
+            self.last_session = Some(session.to_string());
+            self.dirty = true;
+            return true;
+        }
         if self.last_session.as_deref() == Some(session)
             && let Some(newest) = self.entries.first_mut()
         {
@@ -233,6 +271,7 @@ impl ListeningHistory {
 
     pub fn clear(&mut self) {
         self.last_session = None;
+        self.resuming = None;
         if self.entries.is_empty() {
             return;
         }
@@ -259,6 +298,15 @@ impl ListeningHistory {
             }
         }
     }
+}
+
+/// Whether a confirmed track belongs to the session being resumed: the same
+/// context, or the exact song when the session had no context.
+fn belongs_to_resumed(resumed: &Entry, entry: &Entry) -> bool {
+    if !entry.uri.is_empty() && entry.uri == resumed.uri {
+        return true;
+    }
+    resumed.context_uri.is_some() && resumed.context_uri == entry.context_uri
 }
 
 fn backup_path(path: &Path) -> PathBuf {
@@ -330,6 +378,87 @@ mod tests {
             history.entries()[0].context_uri.as_deref(),
             Some("spotify:playlist:mix")
         );
+    }
+
+    #[test]
+    fn a_resumed_session_moves_to_the_front() {
+        let mut older = entry("spotify:track:old");
+        older.timestamp = "2026-09-01T09:00:00Z".into();
+        older.context_uri = Some("spotify:playlist:mix".into());
+        older.context_name = Some("Mix".into());
+        let mut newer = entry("spotify:track:new");
+        newer.timestamp = "2026-09-01T10:00:00Z".into();
+        newer.context_uri = Some("spotify:playlist:other".into());
+        let mut history = ListeningHistory::default();
+        history.record(older, "session-1");
+        history.record(newer, "session-2");
+        assert!(history.resume(1));
+        let mut resumed = entry("spotify:track:old");
+        resumed.timestamp = "2026-09-02T09:00:00Z".into();
+        resumed.context_uri = Some("spotify:playlist:mix".into());
+        history.record(resumed, "session-3");
+        assert_eq!(history.entries().len(), 2, "resuming adds no duplicate");
+        assert_eq!(history.entries()[0].uri, "spotify:track:old");
+        assert_eq!(history.entries()[0].timestamp, "2026-09-02T09:00:00Z");
+        assert_eq!(
+            history.entries()[0].context_name.as_deref(),
+            Some("Mix"),
+            "the resumed session keeps the context it was saved with"
+        );
+        assert_eq!(history.entries()[1].uri, "spotify:track:new");
+    }
+
+    #[test]
+    fn a_resumed_queue_matches_its_song_without_a_context() {
+        let mut first = entry("spotify:track:a");
+        first.timestamp = "2026-09-01T09:00:00Z".into();
+        let mut second = entry("spotify:track:b");
+        second.timestamp = "2026-09-01T10:00:00Z".into();
+        let mut history = ListeningHistory::default();
+        history.record(first, "session-1");
+        history.record(second, "session-2");
+        assert!(history.resume(1));
+        let mut again = entry("spotify:track:a");
+        again.timestamp = "2026-09-02T09:00:00Z".into();
+        history.record(again, "session-3");
+        assert_eq!(history.entries().len(), 2);
+        assert_eq!(history.entries()[0].uri, "spotify:track:a");
+        assert_eq!(history.entries()[1].uri, "spotify:track:b");
+    }
+
+    #[test]
+    fn a_resume_that_never_starts_leaves_the_entry_where_it_was() {
+        let mut first = entry("spotify:track:old");
+        first.timestamp = "2026-09-01T09:00:00Z".into();
+        let mut second = entry("spotify:track:new");
+        second.timestamp = "2026-09-01T10:00:00Z".into();
+        let mut history = ListeningHistory::default();
+        history.record(first, "session-1");
+        history.record(second, "session-2");
+        assert!(history.resume(1));
+        history.cancel_resume();
+        history.record(entry("spotify:track:other"), "session-3");
+        assert_eq!(history.entries().len(), 3);
+        assert_eq!(history.entries()[0].uri, "spotify:track:other");
+        assert_eq!(history.entries()[2].uri, "spotify:track:old");
+    }
+
+    #[test]
+    fn a_different_track_does_not_hijack_the_resumed_entry() {
+        let mut first = entry("spotify:track:old");
+        first.timestamp = "2026-09-01T09:00:00Z".into();
+        let mut second = entry("spotify:track:new");
+        second.timestamp = "2026-09-01T10:00:00Z".into();
+        let mut history = ListeningHistory::default();
+        history.record(first, "session-1");
+        history.record(second, "session-2");
+        assert!(history.resume(1));
+        let mut elsewhere = entry("spotify:track:elsewhere");
+        elsewhere.context_uri = Some("spotify:playlist:elsewhere".into());
+        history.record(elsewhere, "session-3");
+        assert_eq!(history.entries().len(), 3);
+        assert_eq!(history.entries()[0].uri, "spotify:track:elsewhere");
+        assert_eq!(history.entries()[2].uri, "spotify:track:old");
     }
 
     #[test]

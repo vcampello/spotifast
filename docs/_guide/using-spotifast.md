@@ -699,18 +699,20 @@ Storage shows its location and has a **Clear history** button.
 
 ## History
 
-The **History** chip beside the Library filters opens one entry per listening
-session, newest first. A playlist, album, radio, show, Liked Songs, or a manual
-Playing next queue is one session. As its songs advance, the row updates to the
-current song, position, artists, device, shuffle and repeat, and the next ten
-queued items when the queue was already loaded. The row leads with the context
-that started the session and shows its last song underneath. The time shown is
-when the session started. Starting another context or queue adds a new row.
+**History** in the sidebar opens one entry per listening session, newest first.
+A playlist, album, radio, show, Liked Songs, or a manual Playing next queue is
+one session. As its songs advance, the row updates to the current song, position,
+artists, device, shuffle and repeat, and the next ten queued items when the queue
+was already loaded. The row leads with the context that started the session and
+shows its last song underneath. The time shown is when the session started.
+Starting another context or queue adds a new row.
 
 Choosing an entry restores that session: its context starts at the saved song
 and position, with shuffle and repeat as they were. A session without a context
-plays the saved song and the stored upcoming items. Playback goes to the device
-chosen now, which need not be the one named in the entry.
+plays the saved song and the stored upcoming items. The restored session moves to
+the top of History, and its time becomes when you resumed it, so it stays one
+row instead of appearing twice. Playback goes to the device chosen now, which
+need not be the one named in the entry.
 
 History is not the Recent tab. Recent counts a play after about 30 seconds and
 mixes in Spotify's own reports, while History records each listening session and

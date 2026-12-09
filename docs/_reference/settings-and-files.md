@@ -64,7 +64,7 @@ estimate here.
 
 ### Listening history
 
-The Library's **History** chip opens one entry per listening session, newest
+The sidebar's **History** page keeps one entry per listening session, newest
 first, up to 500 entries. A playlist, album, radio, show, Liked Songs, or a
 manual Playing next queue is one session: as its songs advance, the entry
 updates to the current song, its artists, album, device, position, shuffle,
@@ -74,8 +74,10 @@ a new entry. It makes no extra Spotify requests.
 
 Choosing an entry plays its context at the saved track and position. When the
 session had no context, it plays the saved track followed by the stored upcoming
-items. Shuffle and repeat are restored as well. Playback goes to the current
-target, which need not be the device named in the entry.
+items. Shuffle and repeat are restored as well. The resumed session moves to the
+top with the time it was resumed, replacing its old row rather than adding a
+duplicate. Playback goes to the current target, which need not be the device
+named in the entry.
 
 This is separate from `history.json`, which counts a play after 30 seconds and
 feeds the queue panel's Recent tab. **Clear history** on the History page
