@@ -24,7 +24,7 @@ Spotifast follows each platform's conventions. On Linux:
 | Legacy proxy password | `~/.local/state/spotifast/proxy_password` | Removed after protected migration |
 | Last session | `~/.local/state/spotifast/session.json` | Yes |
 | Play history | `~/.local/state/spotifast/history.json` | Yes |
-| Listening history | `~/.local/state/spotifast/listening-history.json` | Yes |
+| Sessions | `~/.local/state/spotifast/listening-history.json` | Yes |
 | Audio cache | `~/.cache/spotifast/audio/` | Always |
 | Artwork cache | `~/.cache/spotifast/art/` | Always |
 | Lyrics cache | `~/.cache/spotifast/lyrics/` | Always |
@@ -62,9 +62,9 @@ actually freed. Clear history saves an empty history file rather than deleting
 the file. Sign-in credentials are managed by the system and have no file-size
 estimate here.
 
-### Listening history
+### Sessions
 
-The sidebar's **History** page keeps one entry per listening session, newest
+The sidebar's **Sessions** page keeps one entry per listening session, newest
 first, up to 500 entries. A playlist, album, radio, show, Liked Songs, or a
 manual Playing next queue is one session: as its songs advance, the entry
 updates to the current song, its artists, album, device, position, shuffle,
@@ -80,9 +80,10 @@ duplicate. Playback goes to the current target, which need not be the device
 named in the entry.
 
 This is separate from `history.json`, which counts a play after 30 seconds and
-feeds the queue panel's Recent tab. **Clear history** on the History page
-removes every listening session; deleting `listening-history.json` does the
-same. Neither file is uploaded.
+feeds the queue panel's Recent tab. **Delete all sessions** removes every
+session, and each row's trash button removes only that session; deleting
+`listening-history.json` does the same as deleting all. A still playing session
+that is deleted starts a new row on its next track. Neither file is uploaded.
 
 **Clear audio** removes cached audio in the background, including when signed
 out or audio caching is disabled. It keeps the cache folder, sign-in, volume,

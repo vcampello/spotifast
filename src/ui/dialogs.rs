@@ -153,10 +153,10 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         }
                     });
                 }
-                Dialog::ConfirmClearListeningHistory => {
+                Dialog::ConfirmDeleteSessions => {
                     theme::text(
                         ui,
-                        gettext(locale, "Clear history?"),
+                        gettext(locale, "Delete all sessions?"),
                         theme::bold(20.0),
                         palette.text,
                     );
@@ -165,7 +165,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         egui::Label::new(
                             egui::RichText::new(gettext(
                                 locale,
-                                "Every listening session is removed from History. The Recent tab and your play history stay.",
+                                "Every listening session is removed. The Recent tab and your play history stay.",
                             ))
                             .font(theme::regular(14.0))
                             .color(palette.secondary),
@@ -174,9 +174,10 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     );
                     ui.add_space(20.0);
                     buttons(ui, |ui| {
-                        if theme::pill_button(ui, &palette, &gettext(locale, "Clear"), true).clicked()
+                        if theme::pill_button(ui, &palette, &gettext(locale, "Delete all"), true)
+                            .clicked()
                         {
-                            app.actions.push(Action::ClearListeningHistory);
+                            app.actions.push(Action::DeleteAllSessions);
                         }
                         if theme::pill_button(ui, &palette, &gettext(locale, "Cancel"), false).clicked()
                         {

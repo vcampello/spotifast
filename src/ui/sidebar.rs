@@ -1051,12 +1051,12 @@ fn contents(app: &mut App, ui: &mut egui::Ui, grid_art: Option<Rect>) {
         ui,
         &palette,
         Icon::Clock,
-        &gettext(locale, "History"),
-        page == Page::History,
+        &gettext(locale, "Sessions"),
+        page == Page::Sessions,
     )
     .clicked()
     {
-        app.actions.push(Action::Open(Page::History));
+        app.actions.push(Action::Open(Page::Sessions));
     }
     ui.add_space(10.0);
     ui.painter().hline(

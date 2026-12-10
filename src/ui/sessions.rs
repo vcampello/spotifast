@@ -1,4 +1,5 @@
-//! The History page: past track changes, each able to be played again.
+//! The Sessions page: past listening sessions, each able to be played again
+//! or deleted.
 
 use egui::{Align, Align2, Layout, Rect, Sense, UiBuilder, pos2, vec2};
 use std::time::Duration;
@@ -20,7 +21,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(8.0);
     theme::text(
         ui,
-        gettext(locale, "History").as_ref(),
+        gettext(locale, "Sessions").as_ref(),
         theme::bold(28.0),
         palette.text,
     );
@@ -37,13 +38,13 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ui,
             &palette,
             Some(Icon::Trash),
-            &gettext(locale, "Clear history"),
+            &gettext(locale, "Delete all sessions"),
             false,
         )
         .clicked()
         {
             app.actions
-                .push(Action::ShowDialog(Dialog::ConfirmClearListeningHistory));
+                .push(Action::ShowDialog(Dialog::ConfirmDeleteSessions));
         }
         ui.add_space(10.0);
     }
@@ -53,7 +54,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ui,
             &palette,
             Icon::Clock,
-            &gettext(locale, "No history yet"),
+            &gettext(locale, "No sessions yet"),
             &gettext(locale, "Tracks you play appear here."),
         );
         return;
@@ -99,7 +100,7 @@ fn row(app: &mut App, ui: &mut egui::Ui, index: usize) {
         .layout_no_wrap(time.clone(), theme::regular(12.0), palette.secondary)
         .size()
         .x;
-    let time_right = rect.right() - 40.0;
+    let time_right = rect.right() - 68.0;
     let text_rect = Rect::from_min_max(
         pos2(cover.right() + 12.0, rect.top() + 11.0),
         pos2(
@@ -144,6 +145,33 @@ fn row(app: &mut App, ui: &mut egui::Ui, index: usize) {
         16.0,
         if hovered { palette.text } else { palette.dim },
     );
+    let delete_rect =
+        Rect::from_center_size(pos2(rect.right() - 46.0, rect.center().y), vec2(22.0, 22.0));
+    let delete = ui.interact(
+        delete_rect,
+        ui.scope_id().with(("delete-session", index)),
+        Sense::click(),
+    );
+    theme::paint_icon(
+        ui,
+        Icon::Trash,
+        Rect::from_center_size(delete_rect.center(), vec2(15.0, 15.0)),
+        15.0,
+        if delete.hovered() || delete.has_focus() {
+            palette.text
+        } else {
+            palette.dim
+        },
+    );
+    let delete = delete.on_hover_text(gettext(locale, "Delete session"));
+    let delete_label = gettext(locale, "Delete session");
+    delete.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &delete_label)
+    });
+    theme::focus_ring(ui, &delete);
+    if delete.clicked() {
+        app.actions.push(Action::DeleteSession { index });
+    }
     if util::is_relative_date(&entry.timestamp, now) {
         ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
@@ -158,8 +186,8 @@ fn row(app: &mut App, ui: &mut egui::Ui, index: usize) {
         );
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, ui.is_enabled(), &label));
     theme::focus_ring(ui, &response);
-    if response.clicked() {
-        app.actions.push(Action::RestoreHistory { index });
+    if response.clicked() && !delete.clicked() {
+        app.actions.push(Action::RestoreSession { index });
     }
 }
 

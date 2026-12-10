@@ -161,7 +161,7 @@ impl AppDirs {
         self.state.join("history.json")
     }
 
-    /// Every track change with the session around it, for the History page.
+    /// Every track change with the session around it, for the Sessions page.
     /// See [`crate::listening_history`].
     pub fn listening_history_file(&self) -> PathBuf {
         self.state.join("listening-history.json")

@@ -6,7 +6,7 @@ msgstr ""
 "Project-Id-Version: Spotifast\n"
 "Report-Msgid-Bugs-To: https://github.com/crmne/spotifast/issues/new?"
 "template=translation.yml\n"
-"POT-Creation-Date: 2026-12-09 23:25+0000\n"
+"POT-Creation-Date: 2026-12-10 21:14+0000\n"
 "PO-Revision-Date: 2026-09-23 20:00+0000\n"
 "Last-Translator: Spotifast contributors\n"
 "Language-Team: European Portuguese\n"
@@ -28,13 +28,13 @@ msgstr "Pausar {name}"
 msgid "Play {name}"
 msgstr "Reproduzir {name}"
 
-#: src/ui/sidebar.rs:306 src/app.rs:4364 src/app.rs:28452
+#: src/ui/sidebar.rs:306 src/app.rs:4364 src/app.rs:28458
 #: src/ui/collection.rs:3284 src/ui/collection.rs:3513
 msgid "Playlist"
 msgstr "Playlist"
 
 #: src/ui/sidebar.rs:316 src/ui/friends.rs:304 src/ui/widgets.rs:926
-#: src/app.rs:4338 src/app.rs:28457 src/ui/collection.rs:3506 src/ui/home.rs:93
+#: src/app.rs:4338 src/app.rs:28463 src/ui/collection.rs:3506 src/ui/home.rs:93
 #: src/ui/keys.rs:376 src/ui/winamp/playlist.rs:658
 msgid "Liked Songs"
 msgstr "Músicas de que gostas"
@@ -48,7 +48,7 @@ msgstr "Ordem da biblioteca"
 msgid "Recently played"
 msgstr "Reproduzidos recentemente"
 
-#: src/ui/sidebar.rs:362 src/ui/dialogs.rs:398 src/ui/dialogs.rs:555
+#: src/ui/sidebar.rs:362 src/ui/dialogs.rs:399 src/ui/dialogs.rs:556
 msgid "Name"
 msgstr "Nome"
 
@@ -83,9 +83,9 @@ msgstr "Início"
 msgid "Search"
 msgstr "Pesquisar"
 
-#: src/ui/sidebar.rs:1054 src/ui/history.rs:23
-msgid "History"
-msgstr "Histórico"
+#: src/ui/sidebar.rs:1054 src/ui/sessions.rs:24
+msgid "Sessions"
+msgstr "Sessões"
 
 #: src/ui/sidebar.rs:1093
 msgid "Hide sidebar (Ctrl+B)"
@@ -261,7 +261,7 @@ msgid "Previous"
 msgstr "Anterior"
 
 #: src/ui/player_bar.rs:821 src/ui/lyrics.rs:576 src/ui/widgets.rs:3070
-#: src/ui/widgets.rs:3141 src/ui/widgets.rs:3168 src/app.rs:16261
+#: src/ui/widgets.rs:3141 src/ui/widgets.rs:3168 src/app.rs:16267
 #: src/ui/collection.rs:1261
 msgid "Loading…"
 msgstr "A carregar…"
@@ -536,7 +536,7 @@ msgstr "Remover desta playlist"
 msgid "Filter playlists"
 msgstr "Filtrar playlists"
 
-#: src/ui/widgets.rs:893 src/ui/dialogs.rs:391
+#: src/ui/widgets.rs:893 src/ui/dialogs.rs:392
 msgid "New playlist"
 msgstr "Nova playlist"
 
@@ -631,7 +631,7 @@ msgstr "Remover da tua biblioteca"
 msgid "Add to Your Library"
 msgstr "Adicionar à tua biblioteca"
 
-#: src/ui/widgets.rs:1442 src/ui/dialogs.rs:490
+#: src/ui/widgets.rs:1442 src/ui/dialogs.rs:491
 msgid "Edit details"
 msgstr "Editar detalhes"
 
@@ -665,7 +665,7 @@ msgid_plural "{name} + {count} more"
 msgstr[0] "{name} + mais {count}"
 msgstr[1] "{name} + mais {count}"
 
-#: src/ui/widgets.rs:3179 src/app.rs:16533 src/app.rs:16547
+#: src/ui/widgets.rs:3179 src/app.rs:16539 src/app.rs:16553
 msgid "Network connection error. Check your connection."
 msgstr "Erro de ligação à rede. Verifica a ligação."
 
@@ -685,7 +685,7 @@ msgstr "Colar"
 msgid "Select all"
 msgstr "Selecionar tudo"
 
-#: src/ui/widgets.rs:3623 src/ui/dialogs.rs:177
+#: src/ui/widgets.rs:3623
 msgid "Clear"
 msgstr "Limpar"
 
@@ -728,7 +728,7 @@ msgstr ""
 "local liga-se diretamente."
 
 #. Translators: shown on the Copy button for a moment after it copied.
-#: src/ui/widgets.rs:3939 src/app.rs:14109
+#: src/ui/widgets.rs:3939 src/app.rs:14115
 msgid "Copied"
 msgstr "Copiado"
 
@@ -949,7 +949,7 @@ msgid "Queue cleared"
 msgstr "Fila limpa"
 
 #. Translators: Keep {date} unchanged. It is a date in YYYY-MM-DD form.
-#: src/app.rs:8150 src/app.rs:28442
+#: src/app.rs:8150 src/app.rs:28448
 #, rust-format
 msgid "Queue {date}"
 msgstr "Fila {date}"
@@ -1165,25 +1165,25 @@ msgid_plural "{count} pasted links could not be added"
 msgstr[0] "{count} ligação colada não pôde ser adicionada"
 msgstr[1] "{count} ligações coladas não puderam ser adicionadas"
 
-#: src/app.rs:14041
+#: src/app.rs:14047
 msgid "Spotify doesn't let apps remove a playlist description, so it was kept"
 msgstr ""
 "O Spotify não permite que as apps removam a descrição de uma playlist, por "
 "isso foi mantida"
 
-#: src/app.rs:14103 src/app.rs:14122
+#: src/app.rs:14109 src/app.rs:14128
 msgid "Link copied"
 msgstr "Ligação copiada"
 
 #. Translators: {count} is a number of song links, always more than one.
-#: src/app.rs:14126
+#: src/app.rs:14132
 #, rust-format
 msgid "{count} link copied"
 msgid_plural "{count} links copied"
 msgstr[0] "{count} ligação copiada"
 msgstr[1] "{count} ligações copiadas"
 
-#: src/app.rs:14430
+#: src/app.rs:14436
 msgid ""
 "Spotify doesn't let apps reorder your playlists, so this order is saved on "
 "this computer"
@@ -1191,92 +1191,92 @@ msgstr ""
 "O Spotify não permite que as apps reordenem as tuas playlists, por isso esta "
 "ordem é guardada neste computador"
 
-#: src/app.rs:14606
+#: src/app.rs:14612
 msgid "Restarting local playback"
 msgstr "A reiniciar a reprodução local"
 
-#: src/app.rs:14642
+#: src/app.rs:14648
 msgid "Local playback needs Spotify Premium"
 msgstr "A reprodução local requer o Spotify Premium"
 
-#: src/app.rs:14694
+#: src/app.rs:14700
 msgid "Play history cleared"
 msgstr "Histórico de reprodução apagado"
 
-#: src/app.rs:14701
-msgid "History cleared"
-msgstr "Histórico apagado"
+#: src/app.rs:14707
+msgid "Sessions deleted"
+msgstr "Sessões eliminadas"
 
 #. Translators: {size} is a size in megabytes, such as 12.5.
-#: src/app.rs:14720
+#: src/app.rs:14726
 #, rust-format
 msgid "Cleared {size} MB of artwork"
 msgstr "{size} MB de capas apagados"
 
 #. Translators: {error} is an error message.
-#: src/app.rs:14726
+#: src/app.rs:14732
 #, rust-format
 msgid "Couldn't clear artwork: {error}"
 msgstr "Não foi possível apagar as capas: {error}"
 
 #. Translators: {name} is the name of a visualizer preset pack.
-#: src/app.rs:15039
+#: src/app.rs:15045
 #, rust-format
 msgid "Downloading {name} presets"
 msgstr "A transferir as predefinições {name}"
 
-#: src/app.rs:15125
+#: src/app.rs:15131
 msgid "The update is installed. Restart your computer to finish it."
 msgstr "A atualização está instalada. Reinicie o computador para a concluir."
 
-#: src/app.rs:16414
+#: src/app.rs:16420
 msgid "Couldn't start playback"
 msgstr "Não foi possível iniciar a reprodução"
 
-#: src/app.rs:16415
+#: src/app.rs:16421
 msgid "Couldn't pause"
 msgstr "Não foi possível pausar"
 
-#: src/app.rs:16416
+#: src/app.rs:16422
 msgid "Couldn't skip"
 msgstr "Não foi possível avançar"
 
-#: src/app.rs:16417
+#: src/app.rs:16423
 msgid "Couldn't go back"
 msgstr "Não foi possível voltar"
 
-#: src/app.rs:16418
+#: src/app.rs:16424
 msgid "Couldn't seek"
 msgstr "Não foi possível mudar a posição"
 
-#: src/app.rs:16419
+#: src/app.rs:16425
 msgid "Couldn't change the volume"
 msgstr "Não foi possível alterar o volume"
 
-#: src/app.rs:16420
+#: src/app.rs:16426
 msgid "Couldn't change shuffle"
 msgstr "Não foi possível alterar a ordem aleatória"
 
-#: src/app.rs:16421
+#: src/app.rs:16427
 msgid "Couldn't change repeat"
 msgstr "Não foi possível alterar a repetição"
 
-#: src/app.rs:16470
+#: src/app.rs:16476
 msgid ""
 "Spotify is rate limiting requests or having an outage; try again in a moment."
 msgstr ""
 "O Spotify está a limitar os pedidos ou tem uma falha. Tenta novamente daqui "
 "a pouco."
 
-#: src/app.rs:16473
+#: src/app.rs:16479
 msgid "Choose a device from the devices menu first."
 msgstr "Escolhe primeiro um dispositivo no menu de dispositivos."
 
-#: src/app.rs:16517 src/ui/mod.rs:466
+#: src/app.rs:16523 src/ui/mod.rs:466
 msgid "Spotify won't let this computer play this song right now."
 msgstr "O Spotify não está a deixar este computador tocar esta música agora."
 
-#: src/app.rs:16524
+#: src/app.rs:16530
 msgid ""
 "No audio output device was found. Connect or enable one, then press play "
 "again."
@@ -1284,19 +1284,19 @@ msgstr ""
 "Não foi encontrado nenhum dispositivo de saída de áudio. Liga ou ativa um e "
 "carrega novamente em Reproduzir."
 
-#: src/app.rs:16538
+#: src/app.rs:16544
 msgid ""
 "Spotify doesn't make this playlist's songs available to third-party apps."
 msgstr ""
 "O Spotify não disponibiliza as músicas desta playlist a apps de terceiros."
 
-#: src/app.rs:16771
+#: src/app.rs:16777
 msgid "Spotify sign-in expired. Sign in again, then retry the cover upload."
 msgstr ""
 "A sessão do Spotify expirou. Inicia sessão novamente e volta a tentar "
 "carregar a capa."
 
-#: src/app.rs:16776
+#: src/app.rs:16782
 msgid ""
 "Spotify refused this cover. Check that you own the playlist, then sign in "
 "again to grant image upload permission. If you use your own Client ID, "
@@ -1306,20 +1306,20 @@ msgstr ""
 "novamente para dar permissão de carregamento de imagens. Se usas o teu "
 "próprio Client ID, autoriza-o novamente também nas Definições."
 
-#: src/app.rs:16780
+#: src/app.rs:16786
 msgid "Spotify rejected the image size. Choose a smaller image."
 msgstr ""
 "O Spotify rejeitou o tamanho da imagem. Escolhe uma imagem mais pequena."
 
 #. Translators: {error} is an error message.
-#: src/app.rs:16783
+#: src/app.rs:16789
 #, rust-format
 msgid "Couldn't upload the cover: {error}. Try again."
 msgstr "Não foi possível carregar a capa: {error}. Tenta novamente."
 
 #. Translators: Keep {track} unchanged. It is the name of the song,
 #. playlist, album, or artist the radio is based on, not translated.
-#: src/app.rs:28462 src/app/radio.rs:38
+#: src/app.rs:28468 src/app/radio.rs:38
 #, rust-format
 msgid "{track} Radio"
 msgstr "Rádio de {track}"
@@ -2219,7 +2219,7 @@ msgstr "A limpar…"
 msgid "Clear audio"
 msgstr "Limpar áudio"
 
-#: src/ui/settings.rs:2435 src/ui/history.rs:40
+#: src/ui/settings.rs:2435
 msgid "Clear history"
 msgstr "Apagar histórico"
 
@@ -2259,7 +2259,7 @@ msgstr "Feito com Rust, egui e librespot. Sem afiliação ao Spotify."
 msgid "Check for updates"
 msgstr "Procurar atualizações"
 
-#: src/ui/settings.rs:2503 src/ui/dialogs.rs:188 src/ui/keys.rs:418
+#: src/ui/settings.rs:2503 src/ui/dialogs.rs:189 src/ui/keys.rs:418
 #: src/ui/topbar.rs:517
 msgid "Keyboard shortcuts"
 msgstr "Atalhos de teclado"
@@ -3123,8 +3123,8 @@ msgstr "Eliminar “{name}”? Podes recuperá-la no Spotify durante 90 dias."
 msgid "“{name}” will no longer appear in Your Library."
 msgstr "“{name}” deixará de aparecer na tua biblioteca."
 
-#: src/ui/dialogs.rs:108 src/ui/dialogs.rs:151 src/ui/dialogs.rs:181
-#: src/ui/dialogs.rs:457 src/ui/dialogs.rs:638 src/ui/login.rs:264
+#: src/ui/dialogs.rs:108 src/ui/dialogs.rs:151 src/ui/dialogs.rs:182
+#: src/ui/dialogs.rs:458 src/ui/dialogs.rs:639 src/ui/login.rs:264
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -3141,22 +3141,26 @@ msgid "Add anyway"
 msgstr "Adicionar na mesma"
 
 #: src/ui/dialogs.rs:159
-msgid "Clear history?"
-msgstr "Apagar o histórico?"
+msgid "Delete all sessions?"
+msgstr "Eliminar todas as sessões?"
 
 #: src/ui/dialogs.rs:168
 msgid ""
-"Every listening session is removed from History. The Recent tab and your "
-"play history stay."
+"Every listening session is removed. The Recent tab and your play history "
+"stay."
 msgstr ""
-"Cada sessão de escuta é removida do histórico. O separador Recentes e o seu "
-"histórico de reprodução mantêm-se."
+"Cada sessão de escuta é removida. O separador Recentes e o seu histórico de "
+"reprodução mantêm-se."
 
-#: src/ui/dialogs.rs:234
+#: src/ui/dialogs.rs:177
+msgid "Delete all"
+msgstr "Eliminar tudo"
+
+#: src/ui/dialogs.rs:235
 msgid "This account cannot play music here"
 msgstr "Esta conta não pode reproduzir música aqui"
 
-#: src/ui/dialogs.rs:243
+#: src/ui/dialogs.rs:244
 msgid ""
 "Playback needs Spotify Premium. Free accounts can browse and search, but "
 "cannot play music through Spotifast."
@@ -3164,39 +3168,39 @@ msgstr ""
 "A reprodução requer o Spotify Premium. As contas gratuitas podem navegar e "
 "pesquisar, mas não podem reproduzir música no Spotifast."
 
-#: src/ui/dialogs.rs:252
+#: src/ui/dialogs.rs:253
 msgid "OK"
 msgstr "OK"
 
-#: src/ui/dialogs.rs:295
+#: src/ui/dialogs.rs:296
 #, rust-format
 msgid "This song is already in “{playlist}”. Add it again?"
 msgstr "Esta música já está em “{playlist}”. Adicionar novamente?"
 
-#: src/ui/dialogs.rs:302
+#: src/ui/dialogs.rs:303
 #, rust-format
 msgid "This song is already in “{playlist}”. Add them anyway?"
 msgstr "Esta música já está em “{playlist}”. Adicioná-las na mesma?"
 
 #. Translators: {name} is a song name and {playlist} a playlist name.
-#: src/ui/dialogs.rs:307
+#: src/ui/dialogs.rs:308
 #, rust-format
 msgid "“{name}” is already in “{playlist}”. Add it again?"
 msgstr "“{name}” já está em “{playlist}”. Adicionar novamente?"
 
-#: src/ui/dialogs.rs:315
+#: src/ui/dialogs.rs:316
 #, rust-format
 msgid "“{name}” is already in “{playlist}”. Add them anyway?"
 msgstr "“{name}” já está em “{playlist}”. Adicioná-las na mesma?"
 
-#: src/ui/dialogs.rs:324
+#: src/ui/dialogs.rs:325
 #, rust-format
 msgid "“{first}” and “{second}” are already in “{playlist}”. Add them anyway?"
 msgstr ""
 "“{first}” e “{second}” já estão em “{playlist}”. Adicioná-las na mesma?"
 
 #. Translators: {first} and {second} are song names, {count} is how many more songs are already in the playlist, and {playlist} is a playlist name.
-#: src/ui/dialogs.rs:333
+#: src/ui/dialogs.rs:334
 #, rust-format
 msgid ""
 "“{first}”, “{second}”, and {count} more are already in “{playlist}”. Add "
@@ -3211,85 +3215,93 @@ msgstr[1] ""
 "“{first}”, “{second}” e mais {count} músicas já estão em “{playlist}”. "
 "Adicioná-las na mesma?"
 
-#: src/ui/dialogs.rs:408
+#: src/ui/dialogs.rs:409
 msgid "My playlist"
 msgstr "A minha playlist"
 
-#: src/ui/dialogs.rs:413 src/ui/dialogs.rs:416 src/ui/dialogs.rs:603
-#: src/ui/dialogs.rs:612
+#: src/ui/dialogs.rs:414 src/ui/dialogs.rs:417 src/ui/dialogs.rs:604
+#: src/ui/dialogs.rs:613
 msgid "Public playlist"
 msgstr "Playlist pública"
 
 #. Translators: {count} is the number of songs.
-#: src/ui/dialogs.rs:429
+#: src/ui/dialogs.rs:430
 #, rust-format
 msgid "{count} song will be added."
 msgid_plural "{count} songs will be added."
 msgstr[0] "{count} música será adicionada."
 msgstr[1] "{count} músicas serão adicionadas."
 
-#: src/ui/dialogs.rs:447
+#: src/ui/dialogs.rs:448
 msgid "Create"
 msgstr "Criar"
 
-#: src/ui/dialogs.rs:506
+#: src/ui/dialogs.rs:507
 msgid "Selected playlist cover"
 msgstr "Capa da playlist selecionada"
 
-#: src/ui/dialogs.rs:513
+#: src/ui/dialogs.rs:514
 msgid "Current playlist cover"
 msgstr "Capa atual da playlist"
 
-#: src/ui/dialogs.rs:522
+#: src/ui/dialogs.rs:523
 msgid "Uploading cover…"
 msgstr "A carregar capa…"
 
-#: src/ui/dialogs.rs:524
+#: src/ui/dialogs.rs:525
 msgid "Choosing cover…"
 msgstr "A escolher capa…"
 
-#: src/ui/dialogs.rs:530
+#: src/ui/dialogs.rs:531
 msgid "Change cover"
 msgstr "Alterar capa"
 
-#: src/ui/dialogs.rs:539
+#: src/ui/dialogs.rs:540
 msgid "Upload cover"
 msgstr "Carregar capa"
 
-#: src/ui/dialogs.rs:565
+#: src/ui/dialogs.rs:566
 msgid "Playlist name"
 msgstr "Nome da playlist"
 
-#: src/ui/dialogs.rs:571
+#: src/ui/dialogs.rs:572
 msgid "Description"
 msgstr "Descrição"
 
-#: src/ui/dialogs.rs:586
+#: src/ui/dialogs.rs:587
 msgid "Optional description"
 msgstr "Descrição opcional"
 
-#: src/ui/dialogs.rs:628
+#: src/ui/dialogs.rs:629
 msgid "Save"
 msgstr "Guardar"
 
-#: src/ui/history.rs:30
+#: src/ui/sessions.rs:31
 msgid "Restore a session from where it left off."
 msgstr "Retoma uma sessão onde ficou."
 
-#: src/ui/history.rs:56
-msgid "No history yet"
-msgstr "Ainda não há histórico"
+#: src/ui/sessions.rs:41
+msgid "Delete all sessions"
+msgstr "Eliminar todas as sessões"
 
-#: src/ui/history.rs:57
+#: src/ui/sessions.rs:57
+msgid "No sessions yet"
+msgstr "Ainda não há sessões"
+
+#: src/ui/sessions.rs:58
 msgid "Tracks you play appear here."
 msgstr "As faixas que reproduz aparecem aqui."
 
-#: src/ui/history.rs:150
+#: src/ui/sessions.rs:166 src/ui/sessions.rs:167
+msgid "Delete session"
+msgstr "Eliminar sessão"
+
+#: src/ui/sessions.rs:178
 msgid "Restore session"
 msgstr "Restaurar sessão"
 
 #. Translators: {device} is the name of another Spotify device.
-#: src/ui/history.rs:188
+#: src/ui/sessions.rs:216
 #, rust-format
 msgid "On {device}"
 msgstr "Em {device}"
@@ -4394,6 +4406,25 @@ msgstr ""
 "recente, e este PC ou máquina virtual não o disponibiliza. Instale o "
 "controlador gráfico ou ative a aceleração por GPU da máquina virtual. Abrir "
 "{url} para saber mais?"
+
+#~ msgid "History"
+#~ msgstr "Histórico"
+
+#~ msgid "History cleared"
+#~ msgstr "Histórico apagado"
+
+#~ msgid "Clear history?"
+#~ msgstr "Apagar o histórico?"
+
+#~ msgid ""
+#~ "Every listening session is removed from History. The Recent tab and your "
+#~ "play history stay."
+#~ msgstr ""
+#~ "Cada sessão de escuta é removida do histórico. O separador Recentes e o "
+#~ "seu histórico de reprodução mantêm-se."
+
+#~ msgid "No history yet"
+#~ msgstr "Ainda não há histórico"
 
 #~ msgid ""
 #~ "Every track change is removed from History. The Recent tab and your play "

@@ -19,7 +19,7 @@ src/ui/artist.rs
 src/ui/collection.rs
 src/ui/devices.rs
 src/ui/dialogs.rs
-src/ui/history.rs
+src/ui/sessions.rs
 src/ui/home.rs
 src/ui/keys.rs
 src/ui/library.rs

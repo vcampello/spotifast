@@ -697,9 +697,9 @@ The same play reported both locally and by Spotify appears once.
 The local list is stored in `history.json` and is never uploaded. Settings →
 Storage shows its location and has a **Clear history** button.
 
-## History
+## Sessions
 
-**History** in the sidebar opens one entry per listening session, newest first.
+**Sessions** in the sidebar opens one entry per listening session, newest first.
 A playlist, album, radio, show, Liked Songs, or a manual Playing next queue is
 one session. As its songs advance, the row updates to the current song, position,
 artists, device, shuffle and repeat, and the next ten queued items when the queue
@@ -710,16 +710,19 @@ Starting another context or queue adds a new row.
 Choosing an entry restores that session: its context starts at the saved song
 and position, with shuffle and repeat as they were. A session without a context
 plays the saved song and the stored upcoming items. The restored session moves to
-the top of History, and its time becomes when you resumed it, so it stays one
+the top of Sessions, and its time becomes when you resumed it, so it stays one
 row instead of appearing twice. Playback goes to the device chosen now, which
 need not be the one named in the entry.
 
-History is not the Recent tab. Recent counts a play after about 30 seconds and
-mixes in Spotify's own reports, while History records each listening session and
-is never uploaded. **Clear history** on the History page removes every session;
-the History file is `listening-history.json` in the state folder and is safe to
-delete. Settings → Storage's **Clear history** still clears only the Recent
-tab's play history.
+Each row's trash button deletes that session. **Delete all sessions** removes
+them all after a confirmation. Deleting the session that is still playing starts
+a new row on the next song, so the current listening stays recorded.
+
+Sessions are not the Recent tab. Recent counts a play after about 30 seconds and
+mixes in Spotify's own reports, while Sessions records each listening session and
+is never uploaded. The Sessions file is `listening-history.json` in the state
+folder and is safe to delete. Settings → Storage's **Clear history** still clears
+only the Recent tab's play history.
 
 On Windows, the main window's minimize, maximize, and close buttons share the
 top bar with Spotifast's controls. Drag an empty part of that bar to move or

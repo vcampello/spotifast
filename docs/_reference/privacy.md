@@ -23,7 +23,7 @@ current release.
   password never passes through Spotifast; you sign in on Spotify's own
   pages. A proxy password, if you set one, uses the same store.
 - **Settings and history.** Settings, window positions, recent plays, listening
-  history, the last session, skins, themes and MilkDrop presets live in the
+  sessions, the last session, skins, themes and MilkDrop presets live in the
   config directory. A copy started from the Windows ZIP keeps them, its state and
   its caches in `spotifast-data` next to it, so anyone who can read that
   folder, on a shared USB drive say, can read them.

@@ -2800,7 +2800,7 @@ mod tests {
             let tree = accessible_frame(&ctx, &mut app, vec![]);
             let home = accessible_node(&tree, &gettext(locale, "Home"), Role::Button);
             let search = accessible_node(&tree, &gettext(locale, "Search"), Role::Button);
-            accessible_node(&tree, &gettext(locale, "History"), Role::Button);
+            accessible_node(&tree, &gettext(locale, "Sessions"), Role::Button);
             accessible_node(&tree, &gettext(locale, "Create a playlist"), Role::Button);
             accessible_node(&tree, &gettext(locale, "Albums"), Role::Button);
             accessible_node(&tree, &gettext(locale, "Artists"), Role::Button);
@@ -14281,31 +14281,36 @@ mod tests {
     }
 
     #[test]
-    fn the_sidebar_opens_history_as_a_main_page() {
+    fn the_sidebar_opens_sessions_as_a_main_page() {
         use egui::accesskit::{Action as AccessibleAction, Role};
-        let (ctx, mut app) = accessible_app("history-nav");
+        let (ctx, mut app) = accessible_app("sessions-nav");
         accessible_frame(&ctx, &mut app, vec![]);
         let tree = accessible_frame(&ctx, &mut app, vec![]);
-        let history = accessible_node(&tree, "History", Role::Button);
+        let sessions = accessible_node(&tree, "Sessions", Role::Button);
         accessible_frame(
             &ctx,
             &mut app,
-            vec![accessible_action(history, AccessibleAction::Click, None)],
+            vec![accessible_action(sessions, AccessibleAction::Click, None)],
         );
-        assert_eq!(app.page(), &Page::History);
+        assert_eq!(app.page(), &Page::Sessions);
         app.backend.shutdown();
     }
 
     #[test]
-    fn the_history_page_lists_recorded_tracks() {
-        let (ctx, mut app) = accessible_app("history-page");
-        assert_eq!(Page::decode("history"), Some(Page::History));
-        app.open(Page::History);
-        let text = view_frame(&ctx, &mut app, vec![], crate::ui::history::show)
+    fn the_sessions_page_lists_recorded_tracks() {
+        let (ctx, mut app) = accessible_app("sessions-page");
+        assert_eq!(Page::decode("sessions"), Some(Page::Sessions));
+        assert_eq!(
+            Page::decode("history"),
+            Some(Page::Sessions),
+            "a window left on the old page still opens it"
+        );
+        app.open(Page::Sessions);
+        let text = view_frame(&ctx, &mut app, vec![], crate::ui::sessions::show)
             .into_iter()
             .map(|(text, _)| text)
             .collect::<Vec<_>>();
-        assert!(text.iter().any(|line| line == "History"));
+        assert!(text.iter().any(|line| line == "Sessions"));
         assert_eq!(
             app.listening_history.entries().len(),
             3,
@@ -14334,15 +14339,37 @@ mod tests {
     }
 
     #[test]
-    fn the_history_page_says_when_there_is_nothing_yet() {
-        let (ctx, mut app) = accessible_app("history-empty");
+    fn the_sessions_page_deletes_one_session_with_its_button() {
+        use egui::accesskit::{Action as AccessibleAction, Role};
+        let (ctx, mut app) = accessible_app("sessions-delete");
+        app.open(Page::Sessions);
+        let before = app.listening_history.entries().len();
+        accessible_frame(&ctx, &mut app, vec![]);
+        let tree = accessible_frame(&ctx, &mut app, vec![]);
+        let delete = accessible_node(&tree, "Delete session", Role::Button);
+        accessible_frame(
+            &ctx,
+            &mut app,
+            vec![accessible_action(delete, AccessibleAction::Click, None)],
+        );
+        assert_eq!(app.listening_history.entries().len(), before - 1);
+        assert_eq!(app.page(), &Page::Sessions);
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn the_sessions_page_says_when_there_is_nothing_yet() {
+        let (ctx, mut app) = accessible_app("sessions-empty");
         app.listening_history.clear();
-        app.open(Page::History);
-        let text = view_frame(&ctx, &mut app, vec![], crate::ui::history::show)
+        app.open(Page::Sessions);
+        let text = view_frame(&ctx, &mut app, vec![], crate::ui::sessions::show)
             .into_iter()
             .map(|(text, _)| text)
             .collect::<Vec<_>>();
-        assert!(text.iter().any(|line| line == "No history yet"), "{text:?}");
+        assert!(
+            text.iter().any(|line| line == "No sessions yet"),
+            "{text:?}"
+        );
         app.backend.shutdown();
     }
 }

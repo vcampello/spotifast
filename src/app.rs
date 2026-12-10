@@ -3991,7 +3991,7 @@ impl App {
                     self.refresh_queue(true);
                 }
             }
-            Page::History => {}
+            Page::Sessions => {}
             Page::Settings => {}
         }
     }
@@ -7045,7 +7045,7 @@ impl App {
                     self.refresh_queue(true);
                 }
             }
-            Page::History => {}
+            Page::Sessions => {}
             Page::Settings => self.refresh_autostart(),
         }
     }
@@ -11833,7 +11833,7 @@ impl App {
     /// Plays a listening history entry again: its context at the saved track
     /// and position, or the saved track and upcoming items when it had no
     /// context. Shuffle and repeat come back too.
-    fn restore_listening_history(&mut self, index: usize) {
+    fn restore_session(&mut self, index: usize) {
         let Some(entry) = self.listening_history.entries().get(index).cloned() else {
             return;
         };
@@ -12203,7 +12203,7 @@ impl App {
         match action {
             Action::Next
             | Action::PlayContext { .. }
-            | Action::RestoreHistory { .. }
+            | Action::RestoreSession { .. }
             | Action::PlayUris { .. }
             | Action::PlayEpisode { .. }
             | Action::PlayFromRow { .. }
@@ -13321,7 +13321,7 @@ impl App {
             && matches!(
                 &action,
                 Action::PlayContext { .. }
-                    | Action::RestoreHistory { .. }
+                    | Action::RestoreSession { .. }
                     | Action::PlayEpisode { .. }
                     | Action::PlayUris { .. }
                     | Action::PlayFromRow { .. }
@@ -13332,7 +13332,7 @@ impl App {
             && matches!(
                 &action,
                 Action::PlayContext { .. }
-                    | Action::RestoreHistory { .. }
+                    | Action::RestoreSession { .. }
                     | Action::PlaySearch { .. }
                     | Action::PlaySearchMatch { .. }
                     | Action::PlayEpisode { .. }
@@ -13470,7 +13470,13 @@ impl App {
                 request.offset_position = offset_index;
                 self.play_request(request, false);
             }
-            Action::RestoreHistory { index } => self.restore_listening_history(index),
+            Action::RestoreSession { index } => self.restore_session(index),
+            Action::DeleteSession { index } => {
+                if self.listening_history.remove(index) {
+                    self.listening_history
+                        .save(&self.files, &self.dirs.listening_history_file());
+                }
+            }
             // Answered by the search's response, which plays the match.
             // Taking the serial here, not when the command arrives, keeps
             // a play queued before it from superseding it.
@@ -14693,12 +14699,12 @@ impl App {
                 self.rebuild_recents();
                 self.toast(gettext(self.locale, "Play history cleared"));
             }
-            Action::ClearListeningHistory => {
+            Action::DeleteAllSessions => {
                 self.listening_history.clear();
                 self.listening_history
                     .save(&self.files, &self.dirs.listening_history_file());
                 self.dialog = None;
-                self.toast(gettext(self.locale, "History cleared"));
+                self.toast(gettext(self.locale, "Sessions deleted"));
             }
             Action::ClearAudioCache => {
                 if !self.clearing_audio_cache {
@@ -37049,7 +37055,7 @@ mod tests {
     }
 
     #[test]
-    fn history_sessions_group_a_device_and_its_context() {
+    fn session_keys_group_a_device_and_its_context() {
         assert_eq!(
             history_session_key(true, 7, Some("phone"), Some("ctx"), "track-a"),
             "local:7"
@@ -37080,7 +37086,7 @@ mod tests {
     }
 
     #[test]
-    fn restoring_a_history_entry_plays_its_context_and_settings() {
+    fn restoring_a_session_plays_its_context_and_settings() {
         let mut app = test_app("listening-history-restore-context");
         app.remote = None;
         app.selected_device = None;
@@ -37107,7 +37113,7 @@ mod tests {
             "restore-context",
         );
         let ctx = egui::Context::default();
-        app.apply(Action::RestoreHistory { index: 0 }, &ctx);
+        app.apply(Action::RestoreSession { index: 0 }, &ctx);
         let request = app.queued_play.as_ref().expect("held for the local engine");
         assert_eq!(request.context_uri.as_deref(), Some("spotify:album:record"));
         assert_eq!(request.offset_uri.as_deref(), Some("spotify:track:past"));
@@ -37154,7 +37160,7 @@ mod tests {
             "newer-session",
         );
         let ctx = egui::Context::default();
-        app.apply(Action::RestoreHistory { index: 1 }, &ctx);
+        app.apply(Action::RestoreSession { index: 1 }, &ctx);
         app.handle_local(LocalState {
             connected: true,
             playback: Playback::Playing,
@@ -37220,7 +37226,7 @@ mod tests {
             "restore-queue",
         );
         let ctx = egui::Context::default();
-        app.apply(Action::RestoreHistory { index: 0 }, &ctx);
+        app.apply(Action::RestoreSession { index: 0 }, &ctx);
         let request = app.queued_play.as_ref().expect("held for the local engine");
         assert_eq!(
             request.uris,
@@ -37235,7 +37241,7 @@ mod tests {
     }
 
     #[test]
-    fn clearing_the_listening_history_empties_the_file() {
+    fn deleting_all_sessions_empties_the_file() {
         let mut app = test_app("listening-history-clear");
         app.listening_history.record(
             crate::listening_history::Entry {
@@ -37248,12 +37254,37 @@ mod tests {
             .save(&app.files, &app.dirs.listening_history_file());
         app.flush_files();
         let ctx = egui::Context::default();
-        app.apply(Action::ClearListeningHistory, &ctx);
+        app.apply(Action::DeleteAllSessions, &ctx);
         assert!(app.listening_history.is_empty());
         app.flush_files();
         let read =
             crate::listening_history::ListeningHistory::load(&app.dirs.listening_history_file());
         assert!(read.is_empty());
+        app.backend.shutdown();
+    }
+
+    #[test]
+    fn deleting_one_session_keeps_the_others_and_saves() {
+        let mut app = test_app("listening-history-delete-one");
+        let ctx = egui::Context::default();
+        for (uri, session) in [("a", "one"), ("b", "two")] {
+            app.listening_history.record(
+                crate::listening_history::Entry {
+                    uri: format!("spotify:track:{uri}"),
+                    ..Default::default()
+                },
+                session,
+            );
+        }
+        app.flush_files();
+        app.apply(Action::DeleteSession { index: 1 }, &ctx);
+        assert_eq!(app.listening_history.entries().len(), 1);
+        assert_eq!(app.listening_history.entries()[0].uri, "spotify:track:b");
+        app.flush_files();
+        let read =
+            crate::listening_history::ListeningHistory::load(&app.dirs.listening_history_file());
+        assert_eq!(read.entries().len(), 1);
+        assert_eq!(read.entries()[0].uri, "spotify:track:b");
         app.backend.shutdown();
     }
 

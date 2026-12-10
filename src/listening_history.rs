@@ -3,7 +3,7 @@
 //! This is separate from [`crate::history`]: that one counts a play after a
 //! stretch of listening and merges Spotify's reports for the Recent tab. This
 //! one records each listening session, with the context, the upcoming queue,
-//! and the position, so the History page can restore a session.
+//! and the position, so the Sessions page can restore a session.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -269,6 +269,24 @@ impl ListeningHistory {
         }
     }
 
+    /// Removes one session. If it is the newest, a still playing session starts
+    /// a fresh row on its next track change instead of overwriting the row
+    /// below it.
+    pub fn remove(&mut self, index: usize) -> bool {
+        if index >= self.entries.len() {
+            return false;
+        }
+        let removed = self.entries.remove(index);
+        if self.resuming.as_deref() == Some(removed.timestamp.as_str()) {
+            self.resuming = None;
+        }
+        if index == 0 {
+            self.last_session = None;
+        }
+        self.dirty = true;
+        true
+    }
+
     pub fn clear(&mut self) {
         self.last_session = None;
         self.resuming = None;
@@ -459,6 +477,33 @@ mod tests {
         assert_eq!(history.entries().len(), 3);
         assert_eq!(history.entries()[0].uri, "spotify:track:elsewhere");
         assert_eq!(history.entries()[2].uri, "spotify:track:old");
+    }
+
+    #[test]
+    fn deleting_a_session_removes_only_that_one() {
+        let mut history = ListeningHistory::default();
+        history.record(entry("spotify:track:a"), "session-1");
+        history.record(entry("spotify:track:b"), "session-2");
+        assert!(history.remove(1));
+        assert_eq!(history.entries().len(), 1);
+        assert_eq!(history.entries()[0].uri, "spotify:track:b");
+        assert!(!history.remove(4));
+    }
+
+    #[test]
+    fn deleting_the_playing_session_returns_on_the_next_track() {
+        let mut history = ListeningHistory::default();
+        history.record(entry("spotify:track:a"), "session-1");
+        history.record(entry("spotify:track:b"), "session-2");
+        assert!(history.remove(0));
+        assert!(history.record(entry("spotify:track:c"), "session-2"));
+        assert_eq!(history.entries().len(), 2);
+        assert_eq!(history.entries()[0].uri, "spotify:track:c");
+        assert_eq!(
+            history.entries()[1].uri,
+            "spotify:track:a",
+            "the older session is untouched"
+        );
     }
 
     #[test]
